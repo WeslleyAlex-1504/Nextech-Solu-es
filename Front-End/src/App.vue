@@ -8,8 +8,8 @@ const route = useRoute()
 const router = useRouter()
 const menuAberto = ref(false)
 
-// esconde barra e menu na tela de login
-const mostrarMenu = computed(() => route.name !== 'login')
+// esconde barra e menu nas telas de acesso
+const mostrarMenu = computed(() => !['login', 'cadastro'].includes(route.name as string))
 
 // título da barra vem do meta.title da rota
 const titulo = computed(() => (route.meta.title as string) ?? 'Meu Sistema')

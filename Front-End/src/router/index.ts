@@ -39,6 +39,12 @@ const router = createRouter({
       component: () => import('@/views/LoginView.vue'),
     },
     {
+      path: '/cadastro',
+      name: 'cadastro',
+      component: () => import('@/views/CadastroView.vue'),
+      meta: { title: 'Cadastro' },
+    },
+    {
       // qualquer rota que não existe
       path: '/:pathMatch(.*)*',
       name: 'not-found',

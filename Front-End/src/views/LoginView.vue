@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import InventoryVisualPanel from '@/components/layout/InventoryVisualPanel.vue'
 
 const email = ref('')
 const password = ref('')
@@ -103,6 +104,11 @@ function handleLogin() {
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </button>
+
+            <p class="help-text">
+              Ainda não tem uma conta?
+              <RouterLink to="/cadastro">Criar cadastro</RouterLink>
+            </p>
           </form>
 
           <p class="help-text">
@@ -114,76 +120,7 @@ function handleLogin() {
         <p class="copyright">© 2025 Nextech. Todos os direitos reservados.</p>
       </div>
 
-      <aside class="visual-panel" aria-label="Gestão inteligente de inventário">
-        <div class="visual-topline">
-          <span class="status-dot"></span>
-          <span>GESTÃO INTELIGENTE</span>
-          <span class="topline-rule"></span>
-          <span>01 — 03</span>
-        </div>
-
-        <div class="visual-copy">
-          <p>CONTROLE EM CADA DETALHE</p>
-          <h2>Seu estoque,<br />em equilíbrio.</h2>
-          <span>Uma visão clara para decisões melhores.</span>
-        </div>
-
-        <div class="illustration" aria-hidden="true">
-          <div class="orbit orbit-one"></div>
-          <div class="orbit orbit-two"></div>
-          <div class="inventory-card">
-            <div class="card-heading">
-              <span>VISÃO GERAL</span>
-              <span class="card-menu">···</span>
-            </div>
-            <div class="stock-summary">
-              <div>
-                <span class="summary-label">ITENS EM ESTOQUE</span>
-                <strong>2.486</strong>
-              </div>
-              <span class="summary-change">+12,8%</span>
-            </div>
-            <div class="chart">
-              <div class="chart-grid"></div>
-              <svg viewBox="0 0 360 92" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stop-color="#BDC2BF" stop-opacity=".35" />
-                    <stop offset="100%" stop-color="#BDC2BF" stop-opacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  class="chart-area"
-                  d="M0 72C20 69 26 54 46 58s27 17 45 4 25-32 44-27 21 29 42 21 24-36 44-31 27 26 47 16 25-29 43-22 30 18 49 1v72H0Z"
-                />
-                <path
-                  class="chart-line"
-                  d="M0 72C20 69 26 54 46 58s27 17 45 4 25-32 44-27 21 29 42 21 24-36 44-31 27 26 47 16 25-29 43-22 30 18 49 1"
-                />
-                <circle cx="311" cy="19" r="4" />
-              </svg>
-            </div>
-            <div class="chart-labels">
-              <span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span>
-            </div>
-            <div class="card-footer">
-              <span><i class="legend-dot"></i> MOVIMENTAÇÃO SEMANAL</span>
-              <span>ÚLTIMOS 7 DIAS</span>
-            </div>
-          </div>
-          <div class="floating-tag">
-            <span class="tag-icon">↗</span>
-            <span><strong>Estoque saudável</strong><small>Atualizado agora</small></span>
-          </div>
-          <div class="decorative-box box-one"></div>
-          <div class="decorative-box box-two"></div>
-        </div>
-
-        <div class="visual-bottom">
-          <span class="bottom-mark">N.</span>
-          <span>INFORMAÇÃO ORGANIZADA. NEGÓCIOS EM MOVIMENTO.</span>
-        </div>
-      </aside>
+      <InventoryVisualPanel />
     </section>
   </main>
 </template>
@@ -233,9 +170,14 @@ a {
 }
 
 .login-page {
+  position: fixed;
+  inset: 0;
   display: grid;
-  min-height: 100vh;
-  padding: 46px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(12px, 4vh, 46px);
   place-items: center;
   background:
     radial-gradient(ellipse at 12% 9%, rgb(255 255 255 / 54%), transparent 36%),
@@ -245,7 +187,8 @@ a {
 .login-card {
   display: grid;
   width: min(1120px, 100%);
-  min-height: 690px;
+  height: min(760px, 100%);
+  min-height: 0;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
   border: 1px solid rgb(37 41 28 / 7%);
@@ -895,7 +838,8 @@ a:focus-visible {
   }
 
   .login-card {
-    min-height: 100vh;
+    height: 100%;
+    min-height: 0;
     grid-template-columns: 1fr;
     border: 0;
     border-radius: 0;
@@ -903,12 +847,12 @@ a:focus-visible {
   }
 
   .login-panel {
-    min-height: 100vh;
-    padding: 27px max(26px, calc((100vw - 420px) / 2)) 24px;
+    min-height: 0;
+    padding: 18px max(26px, calc((100vw - 420px) / 2)) 16px;
   }
 
   .form-content {
-    padding: 54px 0;
+    padding: 22px 0;
   }
 
   .visual-panel {
@@ -918,30 +862,71 @@ a:focus-visible {
 
 @media (max-height: 760px) and (min-width: 701px) {
   .login-page {
-    padding-top: 22px;
-    padding-bottom: 22px;
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
 
   .login-card {
-    min-height: 640px;
+    height: 100%;
+    min-height: 0;
   }
 
   .login-panel {
-    padding-top: 30px;
-    padding-bottom: 23px;
+    padding-top: 16px;
+    padding-bottom: 16px;
   }
 
   .form-content {
-    padding-top: 25px;
-    padding-bottom: 24px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  h1 {
+    margin-top: 10px;
+    margin-bottom: 7px;
+  }
+
+  .intro {
+    margin-bottom: 16px;
+  }
+
+  .remember-option {
+    margin-top: 10px;
+    margin-bottom: 12px;
   }
 
   .visual-copy {
-    margin-top: 37px;
+    margin-top: 20px;
   }
 
   .illustration {
     min-height: 230px;
+  }
+}
+
+@media (max-height: 620px) and (max-width: 700px) {
+  .login-panel {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .form-content {
+    padding: 10px 0;
+  }
+
+  h1 {
+    margin-top: 8px;
+    margin-bottom: 5px;
+    font-size: 30px;
+  }
+
+  .intro {
+    margin-bottom: 12px;
+  }
+
+  .remember-option {
+    margin-top: 8px;
+    margin-bottom: 10px;
   }
 }
 </style>
