@@ -69,7 +69,7 @@ function handleClick(item: MenuItem) {
     :temporary="temporary"
     :location="location"
     :width="width"
-    elevation="8"
+    elevation="3"
   >
     <!-- Cabeçalho -->
     <div v-if="title || subtitle" class="sidebar__header">
@@ -85,7 +85,7 @@ function handleClick(item: MenuItem) {
 
       <v-avatar size="56" color="background" class="sidebar__avatar">
         <v-img v-if="avatar" :src="avatar" :alt="title" cover />
-        <span v-else class="text-h6 text-primary">{{ iniciais }}</span>
+        <span v-else class="text-title-large text-primary">{{ iniciais }}</span>
       </v-avatar>
 
       <div class="sidebar__user">
@@ -150,7 +150,7 @@ function handleClick(item: MenuItem) {
   top: 16px;
   left: 16px;
   z-index: 1010;
-  border: 2px solid rgba(var(--v-theme-on-primary), 0.6);
+  border: 2px solid color-mix(in srgb, rgb(var(--v-theme-on-primary)) 60%, transparent);
 }
 
 /* ---------- Cabeçalho ---------- */
@@ -168,7 +168,7 @@ function handleClick(item: MenuItem) {
 }
 
 .sidebar__avatar {
-  border: 3px solid rgba(var(--v-theme-on-primary), 0.35);
+  border: 3px solid color-mix(in srgb, rgb(var(--v-theme-on-primary)) 35%, transparent);
   margin-bottom: 12px;
 }
 
@@ -207,7 +207,7 @@ function handleClick(item: MenuItem) {
 .sidebar__list :deep(.v-list-item--active) {
   position: relative;
   font-weight: 600;
-  background-color: rgba(var(--v-theme-primary), 0.1);
+  background-color: color-mix(in srgb, rgb(var(--v-theme-primary)) 10%, transparent);
 }
 
 .sidebar__list :deep(.v-list-item--active)::after {

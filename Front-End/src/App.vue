@@ -2,21 +2,24 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SidebarMenu from '@/components/layout/SidebarMenu.vue'
-import { menuItems } from '@/config/menuItems'
+import { filterMenuByRole, menuItems } from '@/config/menuItems'
+import { useAuthStore } from '@/stores/auth'
+import { ROLE_LABEL } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const menuAberto = ref(false)
 
-// esconde barra e menu na tela de login
-const mostrarMenu = computed(() => route.name !== 'login')
+// barra e menu só aparecem nas telas internas (não no login)
+const mostrarMenu = computed(() => !route.meta.public)
+const titulo = computed(() => route.meta.title ?? 'Inventário de TI')
+const itensMenu = computed(() => filterMenuByRole(menuItems, auth.role))
 
-// título da barra vem do meta.title da rota
-const titulo = computed(() => (route.meta.title as string) ?? 'Meu Sistema')
-
-function sair() {
+async function sair() {
   menuAberto.value = false
-  router.push('/login')
+  await auth.logout()
+  router.push({ name: 'login' })
 }
 </script>
 
@@ -32,15 +35,24 @@ function sair() {
           aria-label="Abrir menu"
           @click="menuAberto = !menuAberto"
         />
-        <v-app-bar-title class="font-weight-medium">{{ titulo }}</v-app-bar-title>
+        <v-app-bar-title class="font-weight-bold">{{ titulo }}</v-app-bar-title>
+
+        <v-chip
+          v-if="auth.user"
+          class="mr-4 d-none d-sm-flex"
+          variant="tonal"
+          prepend-icon="mdi-account-circle-outline"
+        >
+          {{ auth.user.name }} · {{ ROLE_LABEL[auth.user.role] }}
+        </v-chip>
       </v-app-bar>
 
       <SidebarMenu
         v-model="menuAberto"
-        :items="menuItems"
+        :items="itensMenu"
         :show-button="false"
-        title="João Silva"
-        subtitle="joao@email.com"
+        :title="auth.user?.name"
+        :subtitle="auth.user?.email"
       >
         <template #footer>
           <v-btn block variant="tonal" prepend-icon="mdi-logout" @click="sair">Sair</v-btn>
@@ -48,17 +60,17 @@ function sair() {
       </SidebarMenu>
     </template>
 
-    <v-main class="bg-background">
-      <v-container class="py-6" style="max-width: 1200px">
+    <v-main :class="{ 'bg-background': mostrarMenu }">
+      <v-container v-if="mostrarMenu" class="py-6" style="max-width: 1200px">
         <router-view />
       </v-container>
+      <router-view v-else />
     </v-main>
   </v-app>
 </template>
 
 <style scoped>
 .menu-btn {
-  border: 2px solid rgba(var(--v-theme-on-primary), 0.6);
-  box-shadow: 0 0 0 1px rgba(var(--v-theme-primary), 0.4);
+  border: 2px solid color-mix(in srgb, rgb(var(--v-theme-on-primary)) 60%, transparent);
 }
 </style>

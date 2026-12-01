@@ -1,0 +1,333 @@
+/**
+ * Tipos do contrato da API do Sistema de Inventário de TI.
+ * Arquivo único: copie este arquivo para src/types/index.ts e importe de '@/types'.
+ *
+ * Seções: COMUM · API · USUÁRIOS · EQUIPAMENTOS · MANUTENÇÕES · CHAMADOS
+ */
+
+// ======================================================================
+// COMUM
+// ======================================================================
+
+/** Identificador numérico de qualquer registro (chave primária do PostgreSQL). */
+export type ID = number
+
+/** Data e hora em ISO 8601, como o Laravel devolve. Ex.: "2026-11-20T14:30:00.000000Z". */
+export type ISODateTime = string
+
+/** Data sem hora, no formato YYYY-MM-DD. Ex.: "2026-11-20". */
+export type ISODate = string
+
+/** Colunas que todo registro do Laravel tem (timestamps()). */
+export interface Timestamps {
+  created_at: ISODateTime
+  updated_at: ISODateTime
+}
+
+/** Uma opção de v-select / v-autocomplete do Vuetify. */
+export interface SelectOption<T extends string | number = string> {
+  title: string
+  value: T
+}
+
+/**
+ * Monta as opções de um select a partir da lista de valores e dos rótulos.
+ * Ex.: toOptions(ASSET_STATUS, ASSET_STATUS_LABEL)
+ */
+export function toOptions<T extends string>(
+  values: readonly T[],
+  labels: Record<T, string>,
+): SelectOption<T>[] {
+  return values.map((value) => ({ title: labels[value], value }))
+}
+
+/** Data de hoje (fuso local, não UTC) no formato YYYY-MM-DD, para valores padrão de formulário. */
+export function todayISODate(): ISODate {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// ======================================================================
+// API (paginação e erros)
+// ======================================================================
+
+/** Metadados de paginação (padrão do Laravel). */
+export interface PaginationMeta {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+}
+
+/** Lista paginada. Todo GET de coleção grande (ativos, chamados) devolve isto. */
+export interface Paginated<T> {
+  data: T[]
+  meta: PaginationMeta
+}
+
+/** API Resources do Laravel embrulham o objeto em { data }. */
+export interface ApiResource<T> {
+  data: T
+}
+
+/** A API pode devolver o objeto puro ou embrulhado; os services tratam os dois. */
+export type ApiResponse<T> = T | ApiResource<T>
+
+/** Parâmetros de paginação aceitos nas listagens. */
+export interface PageParams {
+  page?: number
+  /** Não está no contrato original: confirmar com o Dev 1 antes de depender dele. */
+  per_page?: number
+}
+
+/**
+ * Erros de validação (HTTP 422), indexados por campo.
+ * Ex.: { code: ['Este código de patrimônio já está em uso.'] }
+ */
+export type ValidationErrors = Record<string, string[]>
+
+/** Corpo de qualquer resposta de erro da API. */
+export interface ApiErrorBody {
+  message?: string
+  errors?: ValidationErrors
+}
+
+// ======================================================================
+// USUÁRIOS E AUTENTICAÇÃO
+// ======================================================================
+
+// ---------- perfis ----------
+export const ROLES = ['admin', 'tecnico', 'consulta'] as const
+export type Role = (typeof ROLES)[number]
+
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: 'Administrador',
+  tecnico: 'Técnico',
+  consulta: 'Consulta',
+}
+
+export const ROLE_OPTIONS = toOptions(ROLES, ROLE_LABEL)
+
+export function isRole(value: unknown): value is Role {
+  return typeof value === 'string' && (ROLES as readonly string[]).includes(value)
+}
+
+// ---------- usuário ----------
+export interface User {
+  id: ID
+  name: string
+  email: string
+  role: Role
+  active: boolean
+}
+
+/** Versão mínima de um usuário, usada quando outro registro o referencia (técnico, responsável). */
+export type UserSummary = Pick<User, 'id' | 'name'>
+
+/** Dados para criar um usuário (POST /api/users). A senha nunca volta da API. */
+export interface UserPayload {
+  name: string
+  email: string
+  role: Role
+  active?: boolean
+  password: string
+}
+
+/** Dados para editar (PATCH /api/users/{id}): qualquer campo, inclusive nenhum. */
+export type UserUpdatePayload = Partial<UserPayload>
+
+// ---------- autenticação ----------
+export interface LoginCredentials {
+  email: string
+  password: string
+}
+
+/** Resposta do POST /api/login (token Bearer do Sanctum + dados do usuário). */
+export interface LoginResponse {
+  token: string
+  user: User
+}
+
+// ======================================================================
+// EQUIPAMENTOS (ATIVOS)
+// ======================================================================
+
+// ---------- situação ----------
+export const ASSET_STATUS = ['em_uso', 'disponivel', 'em_manutencao', 'baixado'] as const
+export type AssetStatus = (typeof ASSET_STATUS)[number]
+
+export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = {
+  em_uso: 'Em uso',
+  disponivel: 'Disponível',
+  em_manutencao: 'Em manutenção',
+  baixado: 'Baixado',
+}
+
+export const ASSET_STATUS_OPTIONS = toOptions(ASSET_STATUS, ASSET_STATUS_LABEL)
+
+export function isAssetStatus(value: unknown): value is AssetStatus {
+  return typeof value === 'string' && (ASSET_STATUS as readonly string[]).includes(value)
+}
+
+// ---------- equipamento ----------
+export interface Asset extends Timestamps {
+  id: ID
+  /** Código de patrimônio, único. Ex.: "PAT-0001". */
+  code: string
+  manufacturer: string
+  model: string
+  processor: string | null
+  ram_gb: number | null
+  storage_info: string | null
+  operating_system: string | null
+  location: string | null
+  responsible: string | null
+  status: AssetStatus
+  notes: string | null
+  /** Preenchido quando o ativo é baixado (exclusão lógica). */
+  deleted_at: ISODateTime | null
+}
+
+/** Versão mínima, usada quando outro registro referencia o ativo (chamado, manutenção). */
+export type AssetSummary = Pick<Asset, 'id' | 'code' | 'model'>
+
+/** Dados enviados no POST e no PUT de equipamentos. */
+export type AssetPayload = Omit<Asset, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>
+
+/** Valores iniciais do formulário de novo ativo. */
+export function emptyAssetPayload(): AssetPayload {
+  return {
+    code: '',
+    manufacturer: '',
+    model: '',
+    processor: null,
+    ram_gb: null,
+    storage_info: null,
+    operating_system: null,
+    location: null,
+    responsible: null,
+    status: 'disponivel',
+    notes: null,
+  }
+}
+
+/** Query params do GET /api/assets: ?search=&status=&location=&page= */
+export interface AssetFilters extends PageParams {
+  search?: string
+  status?: AssetStatus | ''
+  location?: string
+}
+
+// ======================================================================
+// MANUTENÇÕES
+// ======================================================================
+
+export interface MaintenanceRecord extends Timestamps {
+  id: ID
+  asset_id: ID
+  /** Chamado/OS ao qual a intervenção está vinculada (opcional). */
+  ticket_id: ID | null
+  problem: string
+  intervention_date: ISODate
+  procedure: string
+  result: string
+  technician_id: ID
+  /** Vem preenchido se o back-end carregar a relação. Confirmar com o Dev 1. */
+  technician?: UserSummary
+}
+
+/**
+ * Dados do POST /api/assets/{id}/maintenances.
+ * O técnico não é enviado: assume-se que o back-end usa o usuário logado.
+ */
+export interface MaintenancePayload {
+  problem: string
+  intervention_date: ISODate
+  procedure: string
+  result: string
+  ticket_id?: ID | null
+}
+
+/** Valores iniciais do formulário de nova intervenção (data = hoje). */
+export function emptyMaintenancePayload(): MaintenancePayload {
+  return {
+    problem: '',
+    intervention_date: todayISODate(),
+    procedure: '',
+    result: '',
+    ticket_id: null,
+  }
+}
+
+// ======================================================================
+// CHAMADOS / ORDENS DE SERVIÇO
+// ======================================================================
+
+// ---------- status ----------
+export const TICKET_STATUS = ['aberto', 'em_atendimento', 'encerrado'] as const
+export type TicketStatus = (typeof TICKET_STATUS)[number]
+
+export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
+  aberto: 'Aberto',
+  em_atendimento: 'Em atendimento',
+  encerrado: 'Encerrado',
+}
+
+export const TICKET_STATUS_OPTIONS = toOptions(TICKET_STATUS, TICKET_STATUS_LABEL)
+
+// ---------- prioridade ----------
+// ATENÇÃO: o plano não define os valores de prioridade. Confirmar com o Dev 1.
+export const TICKET_PRIORITY = ['baixa', 'media', 'alta'] as const
+export type TicketPriority = (typeof TICKET_PRIORITY)[number]
+
+export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = {
+  baixa: 'Baixa',
+  media: 'Média',
+  alta: 'Alta',
+}
+
+export const TICKET_PRIORITY_OPTIONS = toOptions(TICKET_PRIORITY, TICKET_PRIORITY_LABEL)
+
+// ---------- chamado / ordem de serviço ----------
+export interface Ticket extends Timestamps {
+  id: ID
+  /** Número da OS, único. Ex.: "OS-2026-001". */
+  protocol: string
+  asset_id: ID
+  title: string
+  description: string
+  priority: TicketPriority
+  status: TicketStatus
+  opened_by: ID
+  assigned_to: ID | null
+  closed_at: ISODateTime | null
+  /** Vem preenchido se o back-end carregar a relação. Confirmar com o Dev 1. */
+  asset?: AssetSummary
+}
+
+/** O chamado está pendente (ainda não foi encerrado)? */
+export function isTicketOpen(ticket: Pick<Ticket, 'status'>): boolean {
+  return ticket.status !== 'encerrado'
+}
+
+/** Dados do POST /api/tickets. Protocolo, status e quem abriu ficam por conta do back-end. */
+export interface TicketPayload {
+  asset_id: ID
+  title: string
+  description: string
+  priority: TicketPriority
+}
+
+/** Dados do PATCH /api/tickets/{id}. Status 'encerrado' fecha o chamado. */
+export interface TicketUpdatePayload {
+  status?: TicketStatus
+  priority?: TicketPriority
+  assigned_to?: ID | null
+}
+
+/** Query params do GET /api/tickets. */
+export interface TicketFilters extends PageParams {
+  status?: TicketStatus | ''
+  asset_id?: ID
+}
