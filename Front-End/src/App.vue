@@ -11,8 +11,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const menuAberto = ref(false)
 
-// barra e menu só aparecem nas telas internas (não no login)
-const mostrarMenu = computed(() => !route.meta.public)
+// telas de acesso ocultam o menu; páginas públicas podem manter o layout interno
+const mostrarMenu = computed(() => !route.meta.hideShell)
 const titulo = computed(() => route.meta.title ?? 'Inventário de TI')
 const itensMenu = computed(() => filterMenuByRole(menuItems, auth.role))
 
@@ -54,7 +54,7 @@ async function sair() {
         :title="auth.user?.name"
         :subtitle="auth.user?.email"
       >
-        <template #footer>
+        <template v-if="auth.user" #footer>
           <v-btn block variant="tonal" prepend-icon="mdi-logout" @click="sair">Sair</v-btn>
         </template>
       </SidebarMenu>

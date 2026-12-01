@@ -8,13 +8,13 @@ const router = createRouter({
     {
       path: '/login',
       name: 'login',
-      meta: { title: 'Entrar', public: true },
+      meta: { title: 'Entrar', public: true, guestOnly: true, hideShell: true },
       component: () => import('@/views/LoginView.vue'),
     },
     {
       path: '/cadastro',
       name: 'cadastro',
-      meta: { title: 'Cadastro', public: true },
+      meta: { title: 'Cadastro', public: true, guestOnly: true, hideShell: true },
       component: () => import('@/views/CadastroView.vue'),
     },
     {
@@ -56,7 +56,7 @@ const router = createRouter({
     {
       path: '/dashboard',
       name: 'dashboard',
-      meta: { title: 'Dashboard' },
+      meta: { title: 'Dashboard', public: true },
       component: () => import('@/views/DashboardView.vue'),
     },
     {
@@ -84,7 +84,7 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
   if (to.meta.public) {
-    return auth.isAuthenticated ? { name: 'ativos' } : true
+    return to.meta.guestOnly && auth.isAuthenticated ? { name: 'ativos' } : true
   }
 
   if (!auth.isAuthenticated) {
