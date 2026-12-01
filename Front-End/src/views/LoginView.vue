@@ -1,22 +1,38 @@
 ﻿<script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import InventoryVisualPanel from '@/components/layout/InventoryVisualPanel.vue'
+import { ApiError } from '@/services/apiError'
+import { useAuthStore } from '@/stores/auth'
 
 const email = ref('')
 const password = ref('')
 const rememberMe = ref(false)
 const showPassword = ref(false)
 const message = ref('')
+const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
-function handleLogin() {
-  if (!email.value || !password.value) {
-    message.value = 'Informe seu e-mail e sua senha.'
-    return
-  }
+async function handleLogin() {
+  message.value = ''
 
-  router.push('/')
+  try {
+    await auth.login({ email: email.value.trim(), password: password.value })
+    const redirect = route.query.redirect
+    const destination =
+      typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+        ? redirect
+        : { name: 'ativos' }
+    await router.replace(destination)
+  } catch (error) {
+    if (error instanceof ApiError) {
+      message.value = error.message
+      return
+    }
+
+    throw error
+  }
 }
 </script>
 
@@ -98,8 +114,8 @@ function handleLogin() {
             </label>
 
             <p v-if="message" class="form-message" role="status">{{ message }}</p>
-            <button class="submit-button" type="submit">
-              Entrar na plataforma
+            <button class="submit-button" type="submit" :disabled="auth.loading">
+              {{ auth.loading ? 'Entrando...' : 'Entrar na plataforma' }}
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>

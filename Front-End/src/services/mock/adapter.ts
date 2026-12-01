@@ -1,0 +1,251 @@
+import { AxiosError } from 'axios'
+import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import { assets, counters, maintenances, tickets, users } from './db'
+import { ASSET_STATUS, ROLES, TICKET_PRIORITY, TICKET_STATUS } from '@/types'
+import type { Asset, Paginated, Ticket, User, ValidationErrors } from '@/types'
+
+type Body = Record<string, unknown>
+type Query = Record<string, string | number | undefined>
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+function respond(config: InternalAxiosRequestConfig, status: number, data: unknown): AxiosResponse {
+  return { data, status, statusText: String(status), headers: {}, config }
+}
+
+function fail(
+  config: InternalAxiosRequestConfig,
+  status: number,
+  message: string,
+  errors?: ValidationErrors,
+): AxiosError {
+  const response = respond(config, status, errors ? { message, errors } : { message })
+  return new AxiosError(message, String(status), config, undefined, response)
+}
+
+function paginate<T>(list: T[], query: Query): Paginated<T> {
+  const perPage = Number(query.per_page) || 10
+  const page = Math.max(Number(query.page) || 1, 1)
+  const start = (page - 1) * perPage
+  return {
+    data: list.slice(start, start + perPage),
+    meta: {
+      current_page: page,
+      last_page: Math.max(Math.ceil(list.length / perPage), 1),
+      per_page: perPage,
+      total: list.length,
+    },
+  }
+}
+
+function required(body: Body, fields: string[]): ValidationErrors {
+  const errors: ValidationErrors = {}
+  for (const f of fields) {
+    const v = body[f]
+    if (v === undefined || v === null || String(v).trim() === '') {
+      errors[f] = ['Este campo é obrigatório.']
+    }
+  }
+  return errors
+}
+
+const publicUser = (u: User & { password: string }): User => ({
+  id: u.id,
+  name: u.name,
+  email: u.email,
+  role: u.role,
+  active: u.active,
+})
+
+function userFromToken(config: InternalAxiosRequestConfig) {
+  const header = String(config.headers.get('Authorization') ?? '')
+  const id = Number(header.replace('Bearer mock-token-', ''))
+  return users.find((u) => u.id === id && u.active)
+}
+
+export const mockAdapter: AxiosAdapter = async (config) => {
+  await sleep(300) // simula latência de rede
+
+  const method = (config.method ?? 'get').toLowerCase()
+  const path = (config.url ?? '').split('?')[0] ?? ''
+  const body: Body =
+    typeof config.data === 'string' && config.data ? JSON.parse(config.data) : (config.data ?? {})
+  const query = (config.params ?? {}) as Query
+  const ok = (data: unknown, status = 200) => respond(config, status, data)
+
+  // ---------- autenticação ----------
+  if (method === 'post' && path === '/login') {
+    const user = users.find((u) => u.email === body.email && u.password === body.password && u.active)
+    if (!user) {
+      throw fail(config, 422, 'Credenciais inválidas.', {
+        email: ['E-mail ou senha incorretos.'],
+      })
+    }
+    return ok({ token: `mock-token-${user.id}`, user: publicUser(user) })
+  }
+
+  const me = userFromToken(config)
+  if (!me) throw fail(config, 401, 'Não autenticado.')
+
+  if (method === 'post' && path === '/logout') return ok({ message: 'Sessão encerrada.' })
+  if (method === 'get' && path === '/me') return ok({ data: publicUser(me) })
+
+  const podeEscrever = me.role !== 'consulta'
+  const negar = () => fail(config, 403, 'Você não tem permissão para esta ação.')
+  let m: RegExpExecArray | null
+
+  // ---------- usuários (admin) ----------
+  if (path === '/users' || /^\/users\/\d+$/.test(path)) {
+    if (me.role !== 'admin') throw negar()
+
+    if (method === 'get' && path === '/users') return ok({ data: users.map(publicUser) })
+
+    if (method === 'post' && path === '/users') {
+      const errors = required(body, ['name', 'email', 'role', 'password'])
+      if (body.role && !ROLES.includes(body.role as never)) errors.role = ['Perfil inválido.']
+      if (users.some((u) => u.email === body.email)) errors.email = ['Este e-mail já está em uso.']
+      if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+      const novo = { id: counters.user++, active: true, ...body } as User & { password: string }
+      users.push(novo)
+      return ok({ data: publicUser(novo) }, 201)
+    }
+
+    if (method === 'patch' && (m = /^\/users\/(\d+)$/.exec(path))) {
+      const user = users.find((u) => u.id === Number(m![1]))
+      if (!user) throw fail(config, 404, 'Usuário não encontrado.')
+      Object.assign(user, body)
+      return ok({ data: publicUser(user) })
+    }
+  }
+
+  // ---------- equipamentos ----------
+  if (method === 'get' && path === '/assets') {
+    const search = String(query.search ?? '').toLowerCase()
+    const location = String(query.location ?? '').toLowerCase()
+    const list = assets.filter(
+      (a) =>
+        (!search || [a.code, a.manufacturer, a.model].some((t) => t.toLowerCase().includes(search))) &&
+        (!query.status || a.status === query.status) &&
+        (!location || (a.location ?? '').toLowerCase().includes(location)),
+    )
+    return ok(paginate(list, query))
+  }
+
+  if (method === 'post' && path === '/assets') {
+    if (!podeEscrever) throw negar()
+    const errors = required(body, ['code', 'manufacturer', 'model', 'status'])
+    if (body.status && !ASSET_STATUS.includes(body.status as never)) errors.status = ['Situação inválida.']
+    if (assets.some((a) => a.code === body.code)) errors.code = ['Este código de patrimônio já está em uso.']
+    if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+    const agora = new Date().toISOString()
+    const novo = {
+      processor: null, ram_gb: null, storage_info: null, operating_system: null,
+      location: null, responsible: null, notes: null,
+      ...body, id: counters.asset++, created_at: agora, updated_at: agora, deleted_at: null,
+    } as Asset
+    assets.push(novo)
+    return ok({ data: novo }, 201)
+  }
+
+  if ((m = /^\/assets\/(\d+)$/.exec(path))) {
+    const asset = assets.find((a) => a.id === Number(m![1]))
+    if (!asset) throw fail(config, 404, 'Equipamento não encontrado.')
+
+    if (method === 'get') return ok({ data: asset })
+
+    if (method === 'put') {
+      if (!podeEscrever) throw negar()
+      const errors = required(body, ['code', 'manufacturer', 'model', 'status'])
+      if (assets.some((a) => a.code === body.code && a.id !== asset.id)) {
+        errors.code = ['Este código de patrimônio já está em uso.']
+      }
+      if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+      Object.assign(asset, body, { updated_at: new Date().toISOString() })
+      return ok({ data: asset })
+    }
+
+    if (method === 'delete') {
+      if (me.role === 'consulta') throw negar()
+      asset.status = 'baixado'
+      asset.deleted_at = new Date().toISOString()
+      return ok({ message: 'Equipamento baixado.' })
+    }
+  }
+
+  // ---------- manutenções ----------
+  if ((m = /^\/assets\/(\d+)\/maintenances$/.exec(path))) {
+    const assetId = Number(m[1])
+    if (!assets.some((a) => a.id === assetId)) throw fail(config, 404, 'Equipamento não encontrado.')
+
+    if (method === 'get') {
+      const list = maintenances
+        .filter((r) => r.asset_id === assetId)
+        .sort((a, b) => b.intervention_date.localeCompare(a.intervention_date))
+      return ok({ data: list })
+    }
+
+    if (method === 'post') {
+      if (!podeEscrever) throw negar()
+      const errors = required(body, ['problem', 'intervention_date', 'procedure', 'result'])
+      if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+      const agora = new Date().toISOString()
+      const novo = {
+        ticket_id: null,
+        ...body,
+        id: counters.maintenance++, asset_id: assetId,
+        technician_id: me.id, technician: { id: me.id, name: me.name },
+        created_at: agora, updated_at: agora,
+      } as (typeof maintenances)[number]
+      maintenances.push(novo)
+      return ok({ data: novo }, 201)
+    }
+  }
+
+  // ---------- chamados / OS ----------
+  if (method === 'get' && (m = /^\/assets\/(\d+)\/tickets$/.exec(path))) {
+    return ok({ data: tickets.filter((t) => t.asset_id === Number(m![1])) })
+  }
+
+  if (method === 'get' && path === '/tickets') {
+    const list = tickets.filter(
+      (t) =>
+        (!query.status || t.status === query.status) &&
+        (!query.asset_id || t.asset_id === Number(query.asset_id)),
+    )
+    return ok(paginate(list, query))
+  }
+
+  if (method === 'post' && path === '/tickets') {
+    if (!podeEscrever) throw negar()
+    const errors = required(body, ['asset_id', 'title', 'description', 'priority'])
+    if (body.priority && !TICKET_PRIORITY.includes(body.priority as never)) errors.priority = ['Prioridade inválida.']
+    if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+    const asset = assets.find((a) => a.id === Number(body.asset_id))
+    if (!asset) throw fail(config, 422, 'Dados inválidos.', { asset_id: ['Equipamento não encontrado.'] })
+    const agora = new Date().toISOString()
+    const id = counters.ticket++
+    const novo = {
+      ...body, id, asset_id: asset.id,
+      protocol: `OS-${new Date().getFullYear()}-${String(id).padStart(3, '0')}`,
+      status: 'aberto', opened_by: me.id, assigned_to: null, closed_at: null,
+      created_at: agora, updated_at: agora,
+      asset: { id: asset.id, code: asset.code, model: asset.model },
+    } as Ticket
+    tickets.push(novo)
+    return ok({ data: novo }, 201)
+  }
+
+  if (method === 'patch' && (m = /^\/tickets\/(\d+)$/.exec(path))) {
+    if (!podeEscrever) throw negar()
+    const ticket = tickets.find((t) => t.id === Number(m![1]))
+    if (!ticket) throw fail(config, 404, 'Chamado não encontrado.')
+    if (body.status && !TICKET_STATUS.includes(body.status as never)) {
+      throw fail(config, 422, 'Dados inválidos.', { status: ['Status inválido.'] })
+    }
+    Object.assign(ticket, body, { updated_at: new Date().toISOString() })
+    if (ticket.status === 'encerrado' && !ticket.closed_at) ticket.closed_at = new Date().toISOString()
+    return ok({ data: ticket })
+  }
+
+  throw fail(config, 404, `Rota não encontrada no mock: ${method.toUpperCase()} ${path}`)
+}
