@@ -11,6 +11,7 @@ export interface MenuItem {
 }
 
 export const menuItems: MenuItem[] = [
+  { title: 'Dashboard', icon: 'mdi-view-dashboard-outline', to: '/dashboard' },
   { title: 'Ativos', icon: 'mdi-laptop', to: '/ativos' },
   { title: 'Chamados', icon: 'mdi-ticket-outline', to: '/chamados' },
   { title: 'Usuários', icon: 'mdi-account-group', to: '/usuarios', roles: ['admin'] },

@@ -37,9 +37,31 @@ async function sair() {
         />
         <v-app-bar-title class="font-weight-bold">{{ titulo }}</v-app-bar-title>
 
+        <v-btn
+          to="/dashboard"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-view-dashboard-outline"
+          aria-label="Ir para a Dashboard"
+          class="mr-2"
+        >
+          <span class="d-none d-sm-inline">Dashboard</span>
+        </v-btn>
+        <v-btn
+          v-if="auth.isAuthenticated"
+          color="error"
+          variant="tonal"
+          prepend-icon="mdi-logout"
+          aria-label="Sair da conta"
+          class="mr-3"
+          @click="sair"
+        >
+          <span class="d-none d-sm-inline">Sair</span>
+        </v-btn>
+
         <v-chip
           v-if="auth.user"
-          class="mr-4 d-none d-sm-flex"
+          class="mr-4 d-none d-md-flex"
           variant="tonal"
           prepend-icon="mdi-account-circle-outline"
         >
@@ -53,11 +75,7 @@ async function sair() {
         :show-button="false"
         :title="auth.user?.name"
         :subtitle="auth.user?.email"
-      >
-        <template v-if="auth.user" #footer>
-          <v-btn block variant="tonal" prepend-icon="mdi-logout" @click="sair">Sair</v-btn>
-        </template>
-      </SidebarMenu>
+      />
     </template>
 
     <v-main :class="mostrarMenu ? 'bg-background' : 'pa-0'">
