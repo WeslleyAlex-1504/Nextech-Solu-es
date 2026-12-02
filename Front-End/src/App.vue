@@ -60,7 +60,7 @@ async function sair() {
       </SidebarMenu>
     </template>
 
-    <v-main :class="{ 'bg-background': mostrarMenu }">
+    <v-main :class="mostrarMenu ? 'bg-background' : 'pa-0'">
       <v-container v-if="mostrarMenu" class="py-6" style="max-width: 1200px">
         <router-view />
       </v-container>
