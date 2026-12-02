@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -8,13 +7,13 @@ const router = createRouter({
     {
       path: '/login',
       name: 'login',
-      meta: { title: 'Entrar', public: true },
+      meta: { title: 'Entrar', public: true, hideShell: true },
       component: () => import('@/views/LoginView.vue'),
     },
     {
       path: '/cadastro',
       name: 'cadastro',
-      meta: { title: 'Cadastro', public: true },
+      meta: { title: 'Cadastro', public: true, hideShell: true },
       component: () => import('@/views/CadastroView.vue'),
     },
     {
@@ -56,7 +55,7 @@ const router = createRouter({
     {
       path: '/dashboard',
       name: 'dashboard',
-      meta: { title: 'Dashboard' },
+      meta: { title: 'Dashboard', public: true },
       component: () => import('@/views/DashboardView.vue'),
     },
     {
@@ -80,36 +79,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
-  const auth = useAuthStore()
-
-  if (to.meta.public) {
-    return auth.isAuthenticated ? { name: 'ativos' } : true
-  }
-
-  if (!auth.isAuthenticated) {
-    return {
-      name: 'login',
-      query: to.fullPath !== '/' ? { redirect: to.fullPath } : undefined,
-    }
-  }
-
-  if (!auth.user) {
-    try {
-      await auth.fetchMe()
-    } catch {
-      auth.clearSession()
-      return { name: 'login' }
-    }
-  }
-
-  if (to.meta.roles && !auth.hasRole(...to.meta.roles)) {
-    return { name: 'forbidden' }
-  }
-
-  return true
-})
-
+// Guards de autenticação e perfil ficam desativados temporariamente.
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} | Inventário de TI` : 'Inventário de TI'
 })
