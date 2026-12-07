@@ -90,6 +90,7 @@ export type ValidationErrors = Record<string, string[]>
 /** Corpo de qualquer resposta de erro da API. */
 export interface ApiErrorBody {
   message?: string
+  mensagem?: string
   errors?: ValidationErrors
 }
 

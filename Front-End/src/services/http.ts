@@ -2,10 +2,27 @@ import axios, { AxiosError } from 'axios'
 import type { AxiosInstance } from 'axios'
 import { ApiError } from './apiError'
 import { mockAdapter } from './mock/adapter'
-import type { ApiErrorBody } from '@/types'
+import { isRole } from '@/types'
+import type { ApiErrorBody, User } from '@/types'
 
 // ---------- token (Sanctum, modo Bearer) ----------
 const TOKEN_KEY = 'inventario:token'
+const USER_KEY = 'inventario:user'
+
+function isStoredUser(value: unknown): value is User {
+  if (typeof value !== 'object' || value === null) return false
+
+  const user = value as Record<string, unknown>
+
+  return (
+    typeof user.id === 'number' &&
+    Number.isInteger(user.id) &&
+    typeof user.name === 'string' &&
+    typeof user.email === 'string' &&
+    isRole(user.role) &&
+    typeof user.active === 'boolean'
+  )
+}
 
 export const tokenStorage = {
   get(): string | null {
@@ -25,6 +42,37 @@ export const tokenStorage = {
   clear(): void {
     try {
       localStorage.removeItem(TOKEN_KEY)
+    } catch {
+      /* ignora */
+    }
+  },
+}
+
+export const userStorage = {
+  get(): User | null {
+    try {
+      const serializedUser = localStorage.getItem(USER_KEY)
+      if (!serializedUser) return null
+
+      const user: unknown = JSON.parse(serializedUser)
+      if (isStoredUser(user)) return user
+
+      localStorage.removeItem(USER_KEY)
+      return null
+    } catch {
+      return null
+    }
+  },
+  set(user: User): void {
+    try {
+      localStorage.setItem(USER_KEY, JSON.stringify(user))
+    } catch {
+      /* storage indisponível: os dados do usuário valem só até recarregar */
+    }
+  },
+  clear(): void {
+    try {
+      localStorage.removeItem(USER_KEY)
     } catch {
       /* ignora */
     }
@@ -82,7 +130,11 @@ http.interceptors.response.use(
   (error: AxiosError<ApiErrorBody>) => {
     const status = error.response?.status ?? 0
     const body = error.response?.data
-    const apiError = new ApiError(status, body?.message ?? defaultMessage(status), body?.errors ?? {})
+    const apiError = new ApiError(
+      status,
+      body?.message ?? body?.mensagem ?? defaultMessage(status),
+      body?.errors ?? {},
+    )
 
     // 401 no próprio login = senha errada, não é "sessão expirada"
     const ehLogin = error.config?.url?.endsWith('/login') ?? false
