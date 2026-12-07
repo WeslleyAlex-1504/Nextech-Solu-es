@@ -1,6 +1,6 @@
 import { http } from './http'
 import { unwrap } from './utils'
-import type { LoginCredentials, LoginResponse, User } from '@/types'
+import type { LoginCredentials, LoginResponse, RegisterCredentials, User } from '@/types'
 
 interface ApiUsuario {
   id: number
@@ -32,6 +32,16 @@ function mapUsuario(usuario: ApiUsuario): User {
 }
 
 export const authService = {
+  async register(credentials: RegisterCredentials): Promise<void> {
+    await http.post<{ mensagem?: string }>('/usuarios', {
+      nome: credentials.name.trim(),
+      email: credentials.email.trim(),
+      senha: credentials.password,
+      perfil: 1,
+      ativo: true,
+    })
+  },
+
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
     const { data } = await http.post<{ token: string; usuario: ApiUsuario }>('/login', {
       email: credentials.email.trim(),

@@ -144,6 +144,12 @@ export interface LoginCredentials {
   password: string
 }
 
+export interface RegisterCredentials {
+  name: string
+  email: string
+  password: string
+}
+
 /** Resposta do POST /api/login (token Bearer do Sanctum + dados do usuário). */
 export interface LoginResponse {
   token: string
