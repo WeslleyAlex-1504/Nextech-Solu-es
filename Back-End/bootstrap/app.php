@@ -15,10 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
         require __DIR__.'/../routes/usuarios.php';
         require __DIR__.'/../routes/login.php';
+        require __DIR__.'/../routes/ativo.php';
     },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+        'perfil' => \App\Http\Middleware\VerificarPerfil::class,
+    ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

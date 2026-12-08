@@ -264,27 +264,9 @@ public function update(Request $request, $id)
     ], 200);
 }
 
-public function delete($nome)
+public function delete($id)
     {
-    $nome = preg_replace('/\s+/', ' ', trim($nome));
-
-    $preposicoes = ['da', 'de', 'do', 'das', 'dos', 'e'];
-
-    $partes = explode(' ', mb_strtolower($nome));
-
-    foreach ($partes as $indice => $parte) {
-        if ($indice === 0 || !in_array($parte, $preposicoes)) {
-            $partes[$indice] = mb_convert_case(
-                $parte,
-                MB_CASE_TITLE,
-                'UTF-8'
-            );
-        }
-    }
-
-    $nome = implode(' ', $partes);
-
-    $usuario = Usuario::where('nome', $nome)->first();
+    $usuario = Usuario::find($id);
 
     if (!$usuario) {
         return response()->json([
@@ -304,27 +286,9 @@ public function delete($nome)
     ], 200);
 }
 
-public function destroy($nome)
+public function destroy($id)
     {
-    $nome = preg_replace('/\s+/', ' ', trim($nome));
-
-    $preposicoes = ['da', 'de', 'do', 'das', 'dos', 'e'];
-
-    $partes = explode(' ', mb_strtolower($nome));
-
-    foreach ($partes as $indice => $parte) {
-        if ($indice === 0 || !in_array($parte, $preposicoes)) {
-            $partes[$indice] = mb_convert_case(
-                $parte,
-                MB_CASE_TITLE,
-                'UTF-8'
-            );
-        }
-    }
-
-    $nome = implode(' ', $partes);
-
-    $usuario = Usuario::where('nome', $nome)->first();
+    $usuario = Usuario::find($id);
 
     if (!$usuario) {
         return response()->json([
@@ -335,7 +299,7 @@ public function destroy($nome)
     $usuario->delete();
 
     return response()->json([
-        'mensagem' => 'Usuário excluído com sucesso'
+        'mensagem' => 'Usuário excluído permanentemente com sucesso'
     ], 200);
 }
 
