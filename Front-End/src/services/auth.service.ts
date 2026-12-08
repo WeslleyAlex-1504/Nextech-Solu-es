@@ -10,9 +10,9 @@ interface ApiUsuario {
 }
 
 const roleByPerfil: Record<number, User['role']> = {
-  1: 'admin',
+  3: 'admin',
   2: 'tecnico',
-  3: 'consulta',
+  1: 'consulta',
 }
 
 function mapUsuario(usuario: ApiUsuario): User {
