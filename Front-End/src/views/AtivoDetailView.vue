@@ -31,6 +31,8 @@ const dados = computed(() => {
   const a = ativo.value
   if (!a) return []
   return [
+    { rotulo: 'Tipo', valor: a.type },
+    { rotulo: 'Categoria', valor: a.category },
     { rotulo: 'Fabricante', valor: a.manufacturer },
     { rotulo: 'Modelo', valor: a.model },
     { rotulo: 'Processador', valor: a.processor ?? '—' },
@@ -58,29 +60,27 @@ async function carregar() {
   }
 }
 
-// ---------- baixa (exclusão lógica) ----------
-const dialogBaixa = ref(false)
-const baixando = ref(false)
-const erroBaixa = ref('')
+// ---------- exclusão ----------
+const dialogExclusao = ref(false)
+const excluindo = ref(false)
+const erroExclusao = ref('')
 
-function abrirBaixa() {
-  erroBaixa.value = ''
-  dialogBaixa.value = true
+function abrirExclusao() {
+  erroExclusao.value = ''
+  dialogExclusao.value = true
 }
 
-async function confirmarBaixa() {
-  baixando.value = true
-  erroBaixa.value = ''
+async function confirmarExclusao() {
+  excluindo.value = true
+  erroExclusao.value = ''
   try {
     await assetService.remove(id.value)
-    dialogBaixa.value = false
-    await carregar() // mostra o aviso de "baixado"
-    // se a API esconde ativos baixados (404 ao recarregar), volta para a lista
-    if (naoEncontrado.value) await router.push({ name: 'ativos' })
+    dialogExclusao.value = false
+    await router.push({ name: 'ativos' })
   } catch (e) {
-    erroBaixa.value = e instanceof ApiError ? e.message : 'Não foi possível baixar o equipamento.'
+    erroExclusao.value = e instanceof ApiError ? e.message : 'Não foi possível excluir o equipamento.'
   } finally {
-    baixando.value = false
+    excluindo.value = false
   }
 }
 
@@ -123,8 +123,8 @@ onMounted(carregar)
         >
           Editar
         </v-btn>
-        <v-btn color="error" variant="tonal" prepend-icon="mdi-archive-arrow-down-outline" @click="abrirBaixa">
-          Baixar equipamento
+        <v-btn color="error" variant="tonal" prepend-icon="mdi-delete-outline" @click="abrirExclusao">
+          Excluir equipamento
         </v-btn>
       </template>
     </div>
@@ -157,20 +157,21 @@ onMounted(carregar)
       <p class="text-body-medium text-medium-emphasis ma-0">Ordens de serviço deste equipamento (Dia 9).</p>
     </v-card>
 
-    <!-- confirmação da baixa -->
-    <v-dialog v-model="dialogBaixa" max-width="460" :persistent="baixando">
+    <v-dialog v-model="dialogExclusao" max-width="460" :persistent="excluindo">
       <v-card class="pa-6">
-        <h2 class="text-title-large font-weight-bold ma-0 mb-2">Baixar equipamento?</h2>
+        <h2 class="text-title-large font-weight-bold ma-0 mb-2">Excluir equipamento?</h2>
         <p class="text-body-medium ma-0 mb-4">
-          Você vai baixar <strong>{{ ativo.code }}</strong> ({{ ativo.manufacturer }} {{ ativo.model }}).
-          A baixa é lógica: o registro e o histórico continuam guardados.
+          A exclusão de <strong>{{ ativo.code }}</strong> ({{ ativo.manufacturer }} {{ ativo.model }})
+          é permanente e não poderá ser desfeita.
         </p>
-        <v-alert v-if="erroBaixa" type="error" variant="tonal" density="compact" class="mb-4">
-          {{ erroBaixa }}
+        <v-alert v-if="erroExclusao" type="error" variant="tonal" density="compact" class="mb-4">
+          {{ erroExclusao }}
         </v-alert>
         <div class="d-flex justify-end ga-2">
-          <v-btn variant="text" :disabled="baixando" @click="dialogBaixa = false">Cancelar</v-btn>
-          <v-btn color="error" :loading="baixando" @click="confirmarBaixa">Baixar equipamento</v-btn>
+          <v-btn variant="text" :disabled="excluindo" @click="dialogExclusao = false">Cancelar</v-btn>
+          <v-btn color="error" :loading="excluindo" @click="confirmarExclusao">
+            Excluir equipamento
+          </v-btn>
         </div>
       </v-card>
     </v-dialog>

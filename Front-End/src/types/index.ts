@@ -90,6 +90,7 @@ export type ValidationErrors = Record<string, string[]>
 /** Corpo de qualquer resposta de erro da API. */
 export interface ApiErrorBody {
   message?: string
+  mensagem?: string
   errors?: ValidationErrors
 }
 
@@ -143,6 +144,12 @@ export interface LoginCredentials {
   password: string
 }
 
+export interface RegisterCredentials {
+  name: string
+  email: string
+  password: string
+}
+
 /** Resposta do POST /api/login (token Bearer do Sanctum + dados do usuário). */
 export interface LoginResponse {
   token: string
@@ -154,14 +161,25 @@ export interface LoginResponse {
 // ======================================================================
 
 // ---------- situação ----------
-export const ASSET_STATUS = ['em_uso', 'disponivel', 'em_manutencao', 'baixado'] as const
+export const ASSET_STATUS = [
+  'disponivel',
+  'em_uso',
+  'em_manutencao',
+  'emprestado',
+  'reservado',
+  'baixado',
+  'danificado',
+] as const
 export type AssetStatus = (typeof ASSET_STATUS)[number]
 
 export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = {
-  em_uso: 'Em uso',
   disponivel: 'Disponível',
+  em_uso: 'Em uso',
   em_manutencao: 'Em manutenção',
+  emprestado: 'Emprestado',
+  reservado: 'Reservado',
   baixado: 'Baixado',
+  danificado: 'Danificado',
 }
 
 export const ASSET_STATUS_OPTIONS = toOptions(ASSET_STATUS, ASSET_STATUS_LABEL)
@@ -170,11 +188,88 @@ export function isAssetStatus(value: unknown): value is AssetStatus {
   return typeof value === 'string' && (ASSET_STATUS as readonly string[]).includes(value)
 }
 
+export const ASSET_TYPES = [
+  'computador',
+  'notebook',
+  'servidor',
+  'thin_client',
+  'monitor',
+  'mouse',
+  'teclado',
+  'webcam',
+  'headset',
+  'caixa_som',
+  'docking_station',
+  'impressora',
+  'scanner',
+  'plotter',
+  'switch',
+  'roteador',
+  'access_point',
+  'modem',
+  'firewall',
+  'patch_panel',
+  'camera',
+  'dvr',
+  'nvr',
+  'controle_acesso',
+  'nobreak',
+  'estabilizador',
+  'filtro_linha',
+  'pdu',
+  'hd_externo',
+  'ssd_externo',
+  'nas',
+  'storage',
+  'smartphone',
+  'tablet',
+  'projetor',
+  'televisao',
+  'videoconferencia',
+  'outros',
+] as const
+export type AssetType = (typeof ASSET_TYPES)[number]
+
+export const ASSET_CATEGORIES = [
+  'computadores',
+  'perifericos',
+  'impressao',
+  'redes',
+  'seguranca',
+  'energia',
+  'armazenamento',
+  'dispositivos_moveis',
+  'audiovisual',
+  'outros',
+] as const
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number]
+
+function formatAssetOption(value: string): string {
+  return value
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+export const ASSET_TYPE_OPTIONS: SelectOption<AssetType>[] = ASSET_TYPES.map((value) => ({
+  title: formatAssetOption(value),
+  value,
+}))
+
+export const ASSET_CATEGORY_OPTIONS: SelectOption<AssetCategory>[] = ASSET_CATEGORIES.map(
+  (value) => ({
+    title: formatAssetOption(value),
+    value,
+  }),
+)
+
 // ---------- equipamento ----------
 export interface Asset extends Timestamps {
   id: ID
   /** Código de patrimônio, único. Ex.: "PAT-0001". */
   code: string
+  type: AssetType
+  category: AssetCategory
   manufacturer: string
   model: string
   processor: string | null
@@ -199,6 +294,8 @@ export type AssetPayload = Omit<Asset, 'id' | 'created_at' | 'updated_at' | 'del
 export function emptyAssetPayload(): AssetPayload {
   return {
     code: '',
+    type: 'computador',
+    category: 'computadores',
     manufacturer: '',
     model: '',
     processor: null,
@@ -212,7 +309,7 @@ export function emptyAssetPayload(): AssetPayload {
   }
 }
 
-/** Query params do GET /api/assets: ?search=&status=&location=&page= */
+/** Filtros do GET /api/ativo. A paginação é aplicada no Front-End. */
 export interface AssetFilters extends PageParams {
   search?: string
   status?: AssetStatus | ''

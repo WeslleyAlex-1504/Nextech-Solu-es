@@ -2,8 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService } from '@/services'
-import { ASSET_STATUS_OPTIONS, emptyAssetPayload } from '@/types'
-import type { Asset, AssetPayload, AssetStatus } from '@/types'
+import {
+  ASSET_CATEGORY_OPTIONS,
+  ASSET_STATUS_OPTIONS,
+  ASSET_TYPE_OPTIONS,
+  emptyAssetPayload,
+} from '@/types'
+import type { Asset, AssetCategory, AssetPayload, AssetStatus, AssetType } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +21,8 @@ const editando = computed(() => id.value !== null)
 // A conversão para o payload da API (null, número) acontece só ao salvar.
 interface FormState {
   code: string
+  type: AssetType
+  category: AssetCategory
   manufacturer: string
   model: string
   processor: string
@@ -30,6 +37,8 @@ interface FormState {
 
 const form = reactive<FormState>({
   code: '',
+  type: emptyAssetPayload().type,
+  category: emptyAssetPayload().category,
   manufacturer: '',
   model: '',
   processor: '',
@@ -50,6 +59,8 @@ const naoEncontrado = ref(false)
 
 function preencher(a: Asset) {
   form.code = a.code
+  form.type = a.type
+  form.category = a.category
   form.manufacturer = a.manufacturer
   form.model = a.model
   form.processor = a.processor ?? ''
@@ -66,6 +77,8 @@ function paraPayload(): AssetPayload {
   const texto = (v: string) => (v.trim() === '' ? null : v.trim())
   return {
     code: form.code.trim(),
+    type: form.type,
+    category: form.category,
     manufacturer: form.manufacturer.trim(),
     model: form.model.trim(),
     processor: texto(form.processor),
@@ -176,6 +189,16 @@ onMounted(async () => {
             :error-messages="erros.code"
             autofocus
             @update:model-value="limpar('code')"
+          />
+          <v-select
+            v-model="form.type"
+            :items="ASSET_TYPE_OPTIONS"
+            label="Tipo de equipamento *"
+          />
+          <v-select
+            v-model="form.category"
+            :items="ASSET_CATEGORY_OPTIONS"
+            label="Categoria *"
           />
           <v-select
             v-model="form.status"
