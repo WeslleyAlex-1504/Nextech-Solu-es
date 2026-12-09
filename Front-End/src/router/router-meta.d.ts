@@ -5,11 +5,11 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Título mostrado na barra superior. */
     title?: string
-    /** Rota aberta para futura aplicação do guard de autenticação. */
+    /** Rota que não exige uma sessão autenticada. */
     public?: boolean
     /** Oculta a barra e o menu global, usado nas telas de acesso. */
     hideShell?: boolean
-    /** Perfis permitidos quando a autorização por perfil estiver ativa. */
+    /** Perfis permitidos para acessar a rota. */
     roles?: Role[]
   }
 }

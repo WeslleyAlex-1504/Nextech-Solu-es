@@ -2,11 +2,24 @@ import axios, { AxiosError } from 'axios'
 import type { AxiosInstance } from 'axios'
 import { ApiError } from './apiError'
 import { mockAdapter } from './mock/adapter'
-import type { ApiErrorBody } from '@/types'
+import { isRole } from '@/types'
+import type { ApiErrorBody, User } from '@/types'
 
 // ---------- token (Sanctum, modo Bearer) ----------
 const TOKEN_KEY = 'inventario:token'
 const CACHED_USER_KEY = 'inventario:user'
+
+function isStoredUser(value: unknown): value is User {
+  if (typeof value !== 'object' || value === null) return false
+  const user = value as Record<string, unknown>
+  return (
+    typeof user.id === 'number' &&
+    typeof user.name === 'string' &&
+    typeof user.email === 'string' &&
+    isRole(user.role) &&
+    typeof user.active === 'boolean'
+  )
+}
 
 export const tokenStorage = {
   get(): string | null {
@@ -16,9 +29,26 @@ export const tokenStorage = {
       return null
     }
   },
+  getUser(): User | null {
+    try {
+      const cached = localStorage.getItem(CACHED_USER_KEY)
+      if (!cached) return null
+      const user: unknown = JSON.parse(cached)
+      return isStoredUser(user) ? user : null
+    } catch {
+      return null
+    }
+  },
   set(token: string): void {
     try {
       localStorage.setItem(TOKEN_KEY, token)
+    } catch {
+      /* storage indisponível: a sessão vale só até recarregar */
+    }
+  },
+  setUser(user: User): void {
+    try {
+      localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user))
     } catch {
       /* storage indisponível: a sessão vale só até recarregar */
     }
@@ -87,7 +117,7 @@ http.interceptors.response.use(
     const apiError = new ApiError(
       status,
       body?.message ?? body?.mensagem ?? defaultMessage(status),
-      body?.errors ?? {},
+      body?.errors ?? body?.erros ?? {},
     )
 
     // 401 no próprio login = senha errada, não é "sessão expirada"

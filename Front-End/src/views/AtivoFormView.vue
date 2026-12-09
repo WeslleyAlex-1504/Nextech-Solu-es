@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService } from '@/services'
 import {
@@ -16,6 +16,7 @@ const router = useRouter()
 // /ativos/novo -> sem id (cadastro) | /ativos/:id/editar -> com id (edição)
 const id = computed(() => (route.params.id ? Number(route.params.id) : null))
 const editando = computed(() => id.value !== null)
+const categoriaComputadores = computed(() => form.category === 'computadores')
 
 // O formulário guarda texto (é o que os inputs entregam).
 // A conversão para o payload da API (null, número) acontece só ao salvar.
@@ -57,6 +58,15 @@ const carregando = ref(false) // buscando o ativo (modo edição)
 const salvando = ref(false)
 const naoEncontrado = ref(false)
 
+watch(categoriaComputadores, (visivel) => {
+  if (visivel) return
+
+  form.processor = ''
+  form.ram_gb = ''
+  form.storage_info = ''
+  form.operating_system = ''
+})
+
 function preencher(a: Asset) {
   form.code = a.code
   form.type = a.type
@@ -81,10 +91,11 @@ function paraPayload(): AssetPayload {
     category: form.category,
     manufacturer: form.manufacturer.trim(),
     model: form.model.trim(),
-    processor: texto(form.processor),
-    ram_gb: form.ram_gb.trim() === '' ? null : Number(form.ram_gb),
-    storage_info: texto(form.storage_info),
-    operating_system: texto(form.operating_system),
+    processor: categoriaComputadores.value ? texto(form.processor) : null,
+    ram_gb:
+      categoriaComputadores.value && form.ram_gb.trim() !== '' ? Number(form.ram_gb) : null,
+    storage_info: categoriaComputadores.value ? texto(form.storage_info) : null,
+    operating_system: categoriaComputadores.value ? texto(form.operating_system) : null,
     location: texto(form.location),
     responsible: texto(form.responsible),
     status: form.status,
@@ -99,7 +110,11 @@ function validarLocal(): boolean {
   if (!form.manufacturer.trim()) e.manufacturer = 'Informe o fabricante.'
   if (!form.model.trim()) e.model = 'Informe o modelo.'
   const ram = form.ram_gb.trim()
-  if (ram !== '' && (!Number.isInteger(Number(ram)) || Number(ram) <= 0)) {
+  if (
+    categoriaComputadores.value &&
+    ram !== '' &&
+    (!Number.isInteger(Number(ram)) || Number(ram) <= 0)
+  ) {
     e.ram_gb = 'Use um número inteiro maior que zero.'
   }
   erros.value = e
@@ -221,35 +236,37 @@ onMounted(async () => {
             @update:model-value="limpar('model')"
           />
 
-          <v-text-field
-            v-model="form.processor"
-            label="Processador"
-            :error-messages="erros.processor"
-            @update:model-value="limpar('processor')"
-          />
-          <v-text-field
-            v-model="form.ram_gb"
-            label="Memória RAM"
-            type="number"
-            min="1"
-            suffix="GB"
-            :error-messages="erros.ram_gb"
-            @update:model-value="limpar('ram_gb')"
-          />
+          <template v-if="categoriaComputadores">
+            <v-text-field
+              v-model="form.processor"
+              label="Processador"
+              :error-messages="erros.processor"
+              @update:model-value="limpar('processor')"
+            />
+            <v-text-field
+              v-model="form.ram_gb"
+              label="Memória RAM"
+              type="number"
+              min="1"
+              suffix="GB"
+              :error-messages="erros.ram_gb"
+              @update:model-value="limpar('ram_gb')"
+            />
 
-          <v-text-field
-            v-model="form.storage_info"
-            label="Armazenamento"
-            placeholder="Ex.: SSD 256 GB"
-            :error-messages="erros.storage_info"
-            @update:model-value="limpar('storage_info')"
-          />
-          <v-text-field
-            v-model="form.operating_system"
-            label="Sistema operacional"
-            :error-messages="erros.operating_system"
-            @update:model-value="limpar('operating_system')"
-          />
+            <v-text-field
+              v-model="form.storage_info"
+              label="Armazenamento"
+              placeholder="Ex.: SSD 256 GB"
+              :error-messages="erros.storage_info"
+              @update:model-value="limpar('storage_info')"
+            />
+            <v-text-field
+              v-model="form.operating_system"
+              label="Sistema operacional"
+              :error-messages="erros.operating_system"
+              @update:model-value="limpar('operating_system')"
+            />
+          </template>
 
           <v-text-field
             v-model="form.location"

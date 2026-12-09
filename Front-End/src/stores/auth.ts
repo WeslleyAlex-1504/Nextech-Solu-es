@@ -4,8 +4,9 @@ import { ApiError, authService, tokenStorage } from '@/services'
 import type { LoginCredentials, Role, User } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref<string | null>(tokenStorage.get())
-  const user = ref<User | null>(null)
+  const storedToken = tokenStorage.get()
+  const token = ref<string | null>(storedToken)
+  const user = ref<User | null>(storedToken ? tokenStorage.getUser() : null)
   const loading = ref(false)
 
   const isAuthenticated = computed(() => !!token.value)
@@ -28,14 +29,10 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = res.token
       tokenStorage.set(res.token)
       user.value = res.user
+      tokenStorage.setUser(res.user)
     } finally {
       loading.value = false
     }
-  }
-
-  /** Recarrega o usuário a partir do token salvo (ex.: depois de F5). */
-  async function fetchMe(): Promise<void> {
-    user.value = await authService.me()
   }
 
   async function logout(): Promise<void> {
@@ -50,5 +47,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, token, loading, isAuthenticated, role, hasRole, clearSession, login, fetchMe, logout }
+  return { user, token, loading, isAuthenticated, role, hasRole, clearSession, login, logout }
 })

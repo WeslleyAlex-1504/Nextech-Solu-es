@@ -92,6 +92,7 @@ export interface ApiErrorBody {
   message?: string
   mensagem?: string
   errors?: ValidationErrors
+  erros?: ValidationErrors
 }
 
 // ======================================================================

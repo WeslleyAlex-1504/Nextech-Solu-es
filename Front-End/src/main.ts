@@ -30,12 +30,6 @@ registerHttpHandlers({
 
 async function inicializar(): Promise<void> {
   await router.isReady()
-
-  if (auth.isAuthenticated) {
-    await auth.logout()
-    await router.replace({ name: 'login' })
-  }
-
   app.mount('#app')
 }
 

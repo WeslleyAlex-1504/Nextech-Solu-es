@@ -172,8 +172,22 @@ export const assetService = {
     }
   },
 
-  async remove(id: number): Promise<void> {
+  async retire(id: number): Promise<void> {
     const asset = await findById(id)
-    await http.delete(`/ativo/${encodeURIComponent(asset.code)}`)
+    await http.put(`/ativo/${encodeURIComponent(asset.code)}`, toApi({
+      code: asset.code,
+      type: asset.type,
+      category: asset.category,
+      manufacturer: asset.manufacturer,
+      model: asset.model,
+      processor: asset.processor,
+      ram_gb: asset.ram_gb,
+      storage_info: asset.storage_info,
+      operating_system: asset.operating_system,
+      location: asset.location,
+      responsible: asset.responsible,
+      status: 'baixado',
+      notes: asset.notes,
+    }))
   },
 }

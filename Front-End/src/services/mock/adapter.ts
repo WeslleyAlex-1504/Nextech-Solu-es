@@ -64,6 +64,30 @@ const publicUser = (u: User & { password: string }): User => ({
   active: u.active,
 })
 
+const perfilByRole: Record<User['role'], number> = {
+  consulta: 1,
+  tecnico: 2,
+  admin: 3,
+}
+
+function roleFromPerfil(value: unknown): User['role'] | null {
+  const perfil = Number(value)
+  if (perfil === 1) return 'consulta'
+  if (perfil === 2) return 'tecnico'
+  if (perfil === 3) return 'admin'
+  return null
+}
+
+function usuarioToApi(user: User) {
+  return {
+    id: user.id,
+    nome: user.name,
+    email: user.email,
+    perfil: perfilByRole[user.role],
+    ativo: user.active,
+  }
+}
+
 function assetToApi(asset: Asset) {
   return {
     id: asset.id,
@@ -129,19 +153,26 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   // ---------- autenticação ----------
   if (method === 'post' && path === '/login') {
-    const user = users.find((u) => u.email === body.email && u.password === body.password && u.active)
+    const user = users.find((u) => u.email === body.email && u.password === body.senha && u.active)
     if (!user) {
       throw fail(config, 422, 'Credenciais inválidas.', {
         email: ['E-mail ou senha incorretos.'],
       })
     }
-    return ok({ token: `mock-token-${user.id}`, user: publicUser(user) })
+    return ok({
+      mensagem: 'Login realizado com sucesso',
+      token: `mock-token-${user.id}`,
+      tipo: 'Bearer',
+      usuario: usuarioToApi(user),
+    })
   }
 
   const me = userFromToken(config)
   if (!me) throw fail(config, 401, 'Não autenticado.')
 
-  if (method === 'post' && path === '/logout') return ok({ message: 'Sessão encerrada.' })
+  if (method === 'post' && path === '/login/deslogar') {
+    return ok({ mensagem: 'Logout realizado com sucesso.' })
+  }
   if (method === 'get' && path === '/me') return ok({ data: publicUser(me) })
 
   const podeEscrever = me.role !== 'consulta'
@@ -233,6 +264,88 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       if (!podeEscrever) throw negar()
       assets.splice(index, 1)
       return ok({ mensagem: 'Ativo excluído com sucesso.' })
+    }
+  }
+
+  const usuarioMatch = /^\/usuarios\/(\d+)$/.exec(path)
+  const exclusaoUsuarioMatch = /^\/usuarios\/delete\/(\d+)$/.exec(path)
+  if (path === '/usuarios' || usuarioMatch || exclusaoUsuarioMatch) {
+    if (me.role !== 'admin') throw negar()
+
+    if (method === 'get' && path === '/usuarios') {
+      return ok({ usuarios: users.map(usuarioToApi) })
+    }
+
+    if (method === 'post' && path === '/usuarios') {
+      const errors = required(body, ['nome', 'email', 'senha', 'perfil', 'ativo'])
+      const role = roleFromPerfil(body.perfil)
+      const password = typeof body.senha === 'string' ? body.senha : ''
+      if (!role) errors.perfil = ['Perfil inválido.']
+      if (users.some((user) => user.email === body.email)) {
+        errors.email = ['Este e-mail já está cadastrado.']
+      }
+      if (
+        password.length < 8 ||
+        !/[A-Z]/.test(password) ||
+        !/[a-z]/.test(password) ||
+        !/[0-9]/.test(password) ||
+        !/[^a-zA-Z0-9]/.test(password)
+      ) {
+        errors.senha = ['A senha deve conter 8 caracteres, maiúscula, minúscula, número e símbolo.']
+      }
+      if (Object.keys(errors).length || !role) {
+        throw fail(config, 422, 'Dados inválidos.', errors)
+      }
+
+      const novo: User & { password: string } = {
+        id: counters.user++,
+        name: String(body.nome).trim(),
+        email: String(body.email).trim(),
+        role,
+        active: body.ativo === true || body.ativo === 1 || body.ativo === '1',
+        password,
+      }
+      users.push(novo)
+      return ok({ usuario: usuarioToApi(novo) }, 201)
+    }
+
+    if (method === 'put' && usuarioMatch) {
+      const usuario = users.find((user) => user.id === Number(usuarioMatch[1]))
+      if (!usuario) throw fail(config, 404, 'Usuário não encontrado.')
+
+      const errors: ValidationErrors = {}
+      if (typeof body.nome === 'string') {
+        if (body.nome.trim().length < 2) errors.nome = ['O nome deve possuir pelo menos 2 caracteres.']
+        else usuario.name = body.nome.trim()
+      }
+      if (typeof body.email === 'string') {
+        if (users.some((user) => user.id !== usuario.id && user.email === body.email)) {
+          errors.email = ['Este e-mail já está cadastrado.']
+        } else {
+          usuario.email = body.email.trim()
+        }
+      }
+      if (body.perfil !== undefined) {
+        const role = roleFromPerfil(body.perfil)
+        if (!role) errors.perfil = ['Perfil inválido.']
+        else usuario.role = role
+      }
+      if (Object.keys(errors).length) throw fail(config, 422, 'Erro de validação.', errors)
+      return ok({ usuario: usuarioToApi(usuario) })
+    }
+
+    if (method === 'delete' && usuarioMatch) {
+      const usuario = users.find((user) => user.id === Number(usuarioMatch[1]))
+      if (!usuario) throw fail(config, 404, 'Usuário não encontrado.')
+      usuario.active = !usuario.active
+      return ok({ usuario: usuarioToApi(usuario) })
+    }
+
+    if (method === 'delete' && exclusaoUsuarioMatch) {
+      const index = users.findIndex((user) => user.id === Number(exclusaoUsuarioMatch[1]))
+      if (index < 0) throw fail(config, 404, 'Usuário não encontrado.')
+      users.splice(index, 1)
+      return ok({ mensagem: 'Usuário excluído permanentemente com sucesso.' })
     }
   }
 
