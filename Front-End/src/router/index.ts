@@ -4,7 +4,12 @@ import { useAuthStore } from '@/stores/auth'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', redirect: '/ativos' },
+    {
+      path: '/',
+      name: 'home',
+      meta: { title: 'Nextech', public: true, hideShell: true },
+      component: () => import('@/views/LandingView.vue'),
+    },
     {
       path: '/login',
       name: 'login',
@@ -54,9 +59,9 @@ const router = createRouter({
       component: () => import('@/views/UsuariosView.vue'),
     },
     {
-      path: '/dashboard',
-      name: 'dashboard',
-      meta: { title: 'Dashboard' },
+      path: '/home',
+      name: 'inicio',
+      meta: { title: 'Início', public: true, hideShell: true },
       component: () => import('@/views/DashboardView.vue'),
     },
     {

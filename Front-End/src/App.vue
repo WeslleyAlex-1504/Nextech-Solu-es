@@ -38,14 +38,14 @@ async function sair() {
         <v-app-bar-title class="font-weight-bold">{{ titulo }}</v-app-bar-title>
 
         <v-btn
-          to="/dashboard"
+          to="/home"
           color="primary"
           variant="tonal"
-          prepend-icon="mdi-view-dashboard-outline"
-          aria-label="Ir para a Dashboard"
+          prepend-icon="mdi-home-outline"
+          aria-label="Ir para o Início"
           class="mr-2"
         >
-          <span class="d-none d-sm-inline">Dashboard</span>
+          <span class="d-none d-sm-inline">Início</span>
         </v-btn>
         <v-btn
           v-if="auth.isAuthenticated"
