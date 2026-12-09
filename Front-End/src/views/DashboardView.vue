@@ -1,5 +1,7 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import LandingView from '@/views/LandingView.vue'
+</script>
 
 <template>
-  <h1>Dashboard</h1>
+  <LandingView />
 </template>

@@ -40,7 +40,7 @@ async function handleLogin() {
   <main class="login-page">
     <section class="login-card" aria-label="Acesso ao sistema de inventário">
       <div class="login-panel">
-        <a class="brand" href="#" aria-label="Início">
+        <RouterLink class="brand" to="/" aria-label="Voltar para a página inicial">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none">
               <path d="M5 8.5 16 3l11 5.5v15L16 29 5 23.5v-15Z" />
@@ -49,7 +49,7 @@ async function handleLogin() {
             </svg>
           </span>
           <span class="brand-name">NEXTECH<span>.</span></span>
-        </a>
+        </RouterLink>
 
         <div class="form-content">
           <div class="eyebrow"><span></span> PORTAL CORPORATIVO</div>
