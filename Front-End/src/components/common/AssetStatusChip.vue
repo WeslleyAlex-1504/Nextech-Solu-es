@@ -8,7 +8,10 @@ const COR: Record<AssetStatus, string> = {
   em_uso: 'success',
   disponivel: 'info',
   em_manutencao: 'warning',
+  emprestado: 'primary',
+  reservado: 'secondary',
   baixado: 'secondary',
+  danificado: 'error',
 }
 </script>
 

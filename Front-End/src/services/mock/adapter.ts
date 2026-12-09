@@ -1,7 +1,14 @@
 import { AxiosError } from 'axios'
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { assets, counters, maintenances, tickets, users } from './db'
-import { ASSET_STATUS, ROLES, TICKET_PRIORITY, TICKET_STATUS } from '@/types'
+import {
+  ASSET_CATEGORIES,
+  ASSET_STATUS,
+  ASSET_TYPES,
+  ROLES,
+  TICKET_PRIORITY,
+  TICKET_STATUS,
+} from '@/types'
 import type { Asset, Paginated, Ticket, User, ValidationErrors } from '@/types'
 
 type Body = Record<string, unknown>
@@ -57,6 +64,77 @@ const publicUser = (u: User & { password: string }): User => ({
   active: u.active,
 })
 
+const perfilByRole: Record<User['role'], number> = {
+  consulta: 1,
+  tecnico: 2,
+  admin: 3,
+}
+
+function roleFromPerfil(value: unknown): User['role'] | null {
+  const perfil = Number(value)
+  if (perfil === 1) return 'consulta'
+  if (perfil === 2) return 'tecnico'
+  if (perfil === 3) return 'admin'
+  return null
+}
+
+function usuarioToApi(user: User) {
+  return {
+    id: user.id,
+    nome: user.name,
+    email: user.email,
+    perfil: perfilByRole[user.role],
+    ativo: user.active,
+  }
+}
+
+function assetToApi(asset: Asset) {
+  return {
+    id: asset.id,
+    codigo: asset.code,
+    tipo: asset.type,
+    categoria: asset.category,
+    fabricante: asset.manufacturer,
+    modelo: asset.model,
+    processador: asset.processor,
+    memoria_ram_gb: asset.ram_gb,
+    armazenamento: asset.storage_info,
+    sistema_operacional: asset.operating_system,
+    localizacao: asset.location,
+    responsavel: asset.responsible,
+    situacao: asset.status,
+    observacoes: asset.notes,
+    created_at: asset.created_at,
+    updated_at: asset.updated_at,
+  }
+}
+
+function nullableString(value: unknown): string | null {
+  return value === null || value === undefined || value === '' ? null : String(value)
+}
+
+function assetFromApi(body: Body, id: number, createdAt: string, updatedAt = createdAt): Asset {
+  return {
+    id,
+    code: String(body.codigo),
+    type: body.tipo as Asset['type'],
+    category: body.categoria as Asset['category'],
+    manufacturer: String(body.fabricante),
+    model: String(body.modelo),
+    processor: nullableString(body.processador),
+    ram_gb: body.memoria_ram_gb === null ? null : Number(body.memoria_ram_gb),
+    storage_info: nullableString(body.armazenamento),
+    operating_system: nullableString(body.sistema_operacional),
+    location: nullableString(body.localizacao),
+    responsible: nullableString(body.responsavel),
+    status: body.situacao as Asset['status'],
+    notes: nullableString(body.observacoes),
+    created_at: createdAt,
+    updated_at: updatedAt,
+    deleted_at: null,
+  }
+}
+
 function userFromToken(config: InternalAxiosRequestConfig) {
   const header = String(config.headers.get('Authorization') ?? '')
   const id = Number(header.replace('Bearer mock-token-', ''))
@@ -75,24 +153,201 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   // ---------- autenticação ----------
   if (method === 'post' && path === '/login') {
-    const user = users.find((u) => u.email === body.email && u.password === body.password && u.active)
+    const user = users.find((u) => u.email === body.email && u.password === body.senha && u.active)
     if (!user) {
       throw fail(config, 422, 'Credenciais inválidas.', {
         email: ['E-mail ou senha incorretos.'],
       })
     }
-    return ok({ token: `mock-token-${user.id}`, user: publicUser(user) })
+    return ok({
+      mensagem: 'Login realizado com sucesso',
+      token: `mock-token-${user.id}`,
+      tipo: 'Bearer',
+      usuario: usuarioToApi(user),
+    })
   }
 
   const me = userFromToken(config)
   if (!me) throw fail(config, 401, 'Não autenticado.')
 
-  if (method === 'post' && path === '/logout') return ok({ message: 'Sessão encerrada.' })
+  if (method === 'post' && path === '/login/deslogar') {
+    return ok({ mensagem: 'Logout realizado com sucesso.' })
+  }
   if (method === 'get' && path === '/me') return ok({ data: publicUser(me) })
 
   const podeEscrever = me.role !== 'consulta'
   const negar = () => fail(config, 403, 'Você não tem permissão para esta ação.')
   let m: RegExpExecArray | null
+
+  // ---------- ativos (contrato Laravel) ----------
+  if (method === 'get' && path === '/ativo') {
+    const search = String(query.busca ?? '').toLowerCase()
+    const location = String(query.localizacao ?? '').toLowerCase()
+    const list = assets.filter(
+      (asset) =>
+        (!search ||
+          [
+            asset.code,
+            asset.type,
+            asset.category,
+            asset.manufacturer,
+            asset.model,
+            asset.processor ?? '',
+            asset.location ?? '',
+            asset.responsible ?? '',
+          ].some((value) => value.toLowerCase().includes(search))) &&
+        (!query.situacao || asset.status === query.situacao) &&
+        (!location || (asset.location ?? '').toLowerCase().includes(location)),
+    )
+    return ok(list.map(assetToApi))
+  }
+
+  if (method === 'post' && path === '/ativo') {
+    if (!podeEscrever) throw negar()
+    const errors = required(body, [
+      'codigo',
+      'tipo',
+      'categoria',
+      'fabricante',
+      'modelo',
+      'situacao',
+    ])
+    if (!ASSET_TYPES.includes(body.tipo as never)) errors.tipo = ['Tipo inválido.']
+    if (!ASSET_CATEGORIES.includes(body.categoria as never)) errors.categoria = ['Categoria inválida.']
+    if (!ASSET_STATUS.includes(body.situacao as never)) errors.situacao = ['Situação inválida.']
+    if (assets.some((asset) => asset.code === body.codigo)) {
+      errors.codigo = ['Este código já está em uso.']
+    }
+    if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+
+    const agora = new Date().toISOString()
+    const novo = assetFromApi(body, counters.asset++, agora)
+    assets.push(novo)
+    return ok({ ativo: assetToApi(novo) }, 201)
+  }
+
+  if ((m = /^\/ativo\/(.+)$/.exec(path))) {
+    const encodedCode = m[1]
+    if (!encodedCode) throw fail(config, 404, 'Ativo não encontrado.')
+    const codigo = decodeURIComponent(encodedCode)
+    const index = assets.findIndex((asset) => asset.code === codigo)
+    if (index < 0) throw fail(config, 404, 'Ativo não encontrado.')
+    const asset = assets[index]
+    if (!asset) throw fail(config, 404, 'Ativo não encontrado.')
+
+    if (method === 'put') {
+      if (!podeEscrever) throw negar()
+      const errors = required(body, [
+        'codigo',
+        'tipo',
+        'categoria',
+        'fabricante',
+        'modelo',
+        'situacao',
+      ])
+      if (!ASSET_TYPES.includes(body.tipo as never)) errors.tipo = ['Tipo inválido.']
+      if (!ASSET_CATEGORIES.includes(body.categoria as never)) {
+        errors.categoria = ['Categoria inválida.']
+      }
+      if (!ASSET_STATUS.includes(body.situacao as never)) errors.situacao = ['Situação inválida.']
+      if (assets.some((item) => item.code === body.codigo && item.id !== asset.id)) {
+        errors.codigo = ['Este código já está em uso.']
+      }
+      if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+
+      const atualizado = assetFromApi(body, asset.id, asset.created_at, new Date().toISOString())
+      assets[index] = atualizado
+      return ok({ ativo: assetToApi(atualizado) })
+    }
+
+    if (method === 'delete') {
+      if (!podeEscrever) throw negar()
+      assets.splice(index, 1)
+      return ok({ mensagem: 'Ativo excluído com sucesso.' })
+    }
+  }
+
+  const usuarioMatch = /^\/usuarios\/(\d+)$/.exec(path)
+  const exclusaoUsuarioMatch = /^\/usuarios\/delete\/(\d+)$/.exec(path)
+  if (path === '/usuarios' || usuarioMatch || exclusaoUsuarioMatch) {
+    if (me.role !== 'admin') throw negar()
+
+    if (method === 'get' && path === '/usuarios') {
+      return ok({ usuarios: users.map(usuarioToApi) })
+    }
+
+    if (method === 'post' && path === '/usuarios') {
+      const errors = required(body, ['nome', 'email', 'senha', 'perfil', 'ativo'])
+      const role = roleFromPerfil(body.perfil)
+      const password = typeof body.senha === 'string' ? body.senha : ''
+      if (!role) errors.perfil = ['Perfil inválido.']
+      if (users.some((user) => user.email === body.email)) {
+        errors.email = ['Este e-mail já está cadastrado.']
+      }
+      if (
+        password.length < 8 ||
+        !/[A-Z]/.test(password) ||
+        !/[a-z]/.test(password) ||
+        !/[0-9]/.test(password) ||
+        !/[^a-zA-Z0-9]/.test(password)
+      ) {
+        errors.senha = ['A senha deve conter 8 caracteres, maiúscula, minúscula, número e símbolo.']
+      }
+      if (Object.keys(errors).length || !role) {
+        throw fail(config, 422, 'Dados inválidos.', errors)
+      }
+
+      const novo: User & { password: string } = {
+        id: counters.user++,
+        name: String(body.nome).trim(),
+        email: String(body.email).trim(),
+        role,
+        active: body.ativo === true || body.ativo === 1 || body.ativo === '1',
+        password,
+      }
+      users.push(novo)
+      return ok({ usuario: usuarioToApi(novo) }, 201)
+    }
+
+    if (method === 'put' && usuarioMatch) {
+      const usuario = users.find((user) => user.id === Number(usuarioMatch[1]))
+      if (!usuario) throw fail(config, 404, 'Usuário não encontrado.')
+
+      const errors: ValidationErrors = {}
+      if (typeof body.nome === 'string') {
+        if (body.nome.trim().length < 2) errors.nome = ['O nome deve possuir pelo menos 2 caracteres.']
+        else usuario.name = body.nome.trim()
+      }
+      if (typeof body.email === 'string') {
+        if (users.some((user) => user.id !== usuario.id && user.email === body.email)) {
+          errors.email = ['Este e-mail já está cadastrado.']
+        } else {
+          usuario.email = body.email.trim()
+        }
+      }
+      if (body.perfil !== undefined) {
+        const role = roleFromPerfil(body.perfil)
+        if (!role) errors.perfil = ['Perfil inválido.']
+        else usuario.role = role
+      }
+      if (Object.keys(errors).length) throw fail(config, 422, 'Erro de validação.', errors)
+      return ok({ usuario: usuarioToApi(usuario) })
+    }
+
+    if (method === 'delete' && usuarioMatch) {
+      const usuario = users.find((user) => user.id === Number(usuarioMatch[1]))
+      if (!usuario) throw fail(config, 404, 'Usuário não encontrado.')
+      usuario.active = !usuario.active
+      return ok({ usuario: usuarioToApi(usuario) })
+    }
+
+    if (method === 'delete' && exclusaoUsuarioMatch) {
+      const index = users.findIndex((user) => user.id === Number(exclusaoUsuarioMatch[1]))
+      if (index < 0) throw fail(config, 404, 'Usuário não encontrado.')
+      users.splice(index, 1)
+      return ok({ mensagem: 'Usuário excluído permanentemente com sucesso.' })
+    }
+  }
 
   // ---------- usuários (admin) ----------
   if (path === '/users' || /^\/users\/\d+$/.test(path)) {

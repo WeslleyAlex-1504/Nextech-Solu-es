@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import InventoryVisualPanel from '@/components/layout/InventoryVisualPanel.vue'
+import { ApiError, authService } from '@/services'
 
 const name = ref('')
 const email = ref('')
@@ -11,12 +12,22 @@ const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const message = ref('')
 const isSuccess = ref(false)
+const isSubmitting = ref(false)
 
 const passwordsMatch = computed(
   () => password.value.length > 0 && password.value === confirmPassword.value,
 )
 
-function handleRegister() {
+const passwordMeetsRequirements = computed(
+  () =>
+    password.value.length >= 8 &&
+    /[A-Z]/.test(password.value) &&
+    /[a-z]/.test(password.value) &&
+    /[0-9]/.test(password.value) &&
+    /[^a-zA-Z0-9]/.test(password.value),
+)
+
+async function handleRegister() {
   message.value = ''
   isSuccess.value = false
 
@@ -25,8 +36,9 @@ function handleRegister() {
     return
   }
 
-  if (password.value.length < 6) {
-    message.value = 'A senha deve ter pelo menos 6 caracteres.'
+  if (!passwordMeetsRequirements.value) {
+    message.value =
+      'A senha deve ter pelo menos 8 caracteres, incluindo maiúscula, minúscula, número e caractere especial.'
     return
   }
 
@@ -35,8 +47,26 @@ function handleRegister() {
     return
   }
 
-  isSuccess.value = true
-  message.value = 'Cadastro realizado com sucesso.'
+  isSubmitting.value = true
+
+  try {
+    await authService.register({
+      name: name.value,
+      email: email.value,
+      password: password.value,
+    })
+    isSuccess.value = true
+    message.value = 'Cadastro realizado. Você já pode entrar com seu e-mail e senha.'
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const validationMessage = Object.values(error.errors).flat()[0]
+      message.value = validationMessage ?? error.message
+    } else {
+      message.value = error instanceof Error ? error.message : 'Não foi possível concluir o cadastro.'
+    }
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -121,9 +151,9 @@ function handleRegister() {
                   id="register-password"
                   v-model="password"
                   :type="showPassword ? 'text' : 'password'"
-                  placeholder="Mínimo de 6 caracteres"
+                  placeholder="8+ caracteres, com letras, número e símbolo"
                   autocomplete="new-password"
-                  minlength="6"
+                  minlength="8"
                   required
                 />
                 <button
@@ -150,7 +180,7 @@ function handleRegister() {
                   :type="showConfirmPassword ? 'text' : 'password'"
                   placeholder="Digite a senha novamente"
                   autocomplete="new-password"
-                  minlength="6"
+                  minlength="8"
                   required
                   :aria-invalid="confirmPassword.length > 0 && !passwordsMatch"
                 />
@@ -175,8 +205,8 @@ function handleRegister() {
               {{ message }}
             </p>
 
-            <button class="submit-button" type="submit">
-              Criar cadastro
+            <button class="submit-button" type="submit" :disabled="isSubmitting">
+              {{ isSubmitting ? 'Enviando...' : 'Criar cadastro' }}
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>

@@ -26,8 +26,20 @@ function asset(
   status: Asset['status'],
 ): Asset {
   return {
-    id, code, manufacturer, model, processor, ram_gb, storage_info, operating_system,
-    location, responsible, status, notes: null,
+    id,
+    code,
+    type: 'computador',
+    category: 'computadores',
+    manufacturer,
+    model,
+    processor,
+    ram_gb,
+    storage_info,
+    operating_system,
+    location,
+    responsible,
+    status,
+    notes: null,
     created_at: agora, updated_at: agora, deleted_at: null,
   }
 }
