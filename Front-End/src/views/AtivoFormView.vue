@@ -26,6 +26,9 @@ interface FormState {
   category: AssetCategory
   manufacturer: string
   model: string
+  gpu: string
+  motherboard: string
+  vram: string
   processor: string
   ram_gb: string
   storage_info: string
@@ -42,6 +45,9 @@ const form = reactive<FormState>({
   category: emptyAssetPayload().category,
   manufacturer: '',
   model: '',
+  gpu: '',
+  motherboard: '',
+  vram: '',
   processor: '',
   ram_gb: '',
   storage_info: '',
@@ -57,10 +63,14 @@ const erroGeral = ref('')
 const carregando = ref(false) // buscando o ativo (modo edição)
 const salvando = ref(false)
 const naoEncontrado = ref(false)
+const codigoOriginal = ref('')
 
 watch(categoriaComputadores, (visivel) => {
   if (visivel) return
 
+  form.gpu = ''
+  form.motherboard = ''
+  form.vram = ''
   form.processor = ''
   form.ram_gb = ''
   form.storage_info = ''
@@ -73,6 +83,9 @@ function preencher(a: Asset) {
   form.category = a.category
   form.manufacturer = a.manufacturer
   form.model = a.model
+  form.gpu = a.gpu ?? ''
+  form.motherboard = a.motherboard ?? ''
+  form.vram = a.vram ?? ''
   form.processor = a.processor ?? ''
   form.ram_gb = a.ram_gb === null ? '' : String(a.ram_gb)
   form.storage_info = a.storage_info ?? ''
@@ -81,6 +94,7 @@ function preencher(a: Asset) {
   form.responsible = a.responsible ?? ''
   form.status = a.status
   form.notes = a.notes ?? ''
+  codigoOriginal.value = a.code
 }
 
 function paraPayload(): AssetPayload {
@@ -91,6 +105,9 @@ function paraPayload(): AssetPayload {
     category: form.category,
     manufacturer: form.manufacturer.trim(),
     model: form.model.trim(),
+    gpu: categoriaComputadores.value ? texto(form.gpu) : null,
+    motherboard: categoriaComputadores.value ? texto(form.motherboard) : null,
+    vram: categoriaComputadores.value ? texto(form.vram) : null,
     processor: categoriaComputadores.value ? texto(form.processor) : null,
     ram_gb:
       categoriaComputadores.value && form.ram_gb.trim() !== '' ? Number(form.ram_gb) : null,
@@ -135,10 +152,15 @@ async function salvar() {
 
   salvando.value = true
   try {
+    if (editando.value && !codigoOriginal.value) {
+      erroGeral.value = 'Não foi possível carregar o equipamento para edição. Tente novamente.'
+      return
+    }
+
     const payload = paraPayload()
     const ativo =
       id.value !== null
-        ? await assetService.update(id.value, payload)
+        ? await assetService.update(codigoOriginal.value, payload)
         : await assetService.create(payload)
     await router.push({ name: 'ativo-detalhe', params: { id: ativo.id } })
   } catch (e) {
@@ -237,6 +259,25 @@ onMounted(async () => {
           />
 
           <template v-if="categoriaComputadores">
+            <v-text-field
+              v-model="form.gpu"
+              label="Placa de vídeo (GPU)"
+              :error-messages="erros.gpu"
+              @update:model-value="limpar('gpu')"
+            />
+            <v-text-field
+              v-model="form.vram"
+              label="VRAM"
+              placeholder="Ex.: 8 GB"
+              :error-messages="erros.vram"
+              @update:model-value="limpar('vram')"
+            />
+            <v-text-field
+              v-model="form.motherboard"
+              label="Placa-mãe"
+              :error-messages="erros.motherboard"
+              @update:model-value="limpar('motherboard')"
+            />
             <v-text-field
               v-model="form.processor"
               label="Processador"

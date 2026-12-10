@@ -9,7 +9,7 @@
             <path d="m10 5.9 11 5.6" />
           </svg>
         </span>
-        <span class="brand-name">NEXTECH<span>.</span></span>
+        <span class="brand-name">PRISMA<span>.</span></span>
       </RouterLink>
 
       <nav class="site-nav" aria-label="Navegação principal">
@@ -28,8 +28,9 @@
         <p class="eyebrow"><span class="eyebrow-dot" /> GESTÃO DE TI, SEM COMPLICAÇÃO</p>
         <h1>Mais clareza para cuidar da sua <span>tecnologia.</span></h1>
         <p class="hero-description">
-          A Nextech ajuda sua equipe a organizar os equipamentos de TI, acompanhar chamados e
-          manter as informações importantes sempre à mão.
+          Esse é um sistema que ajuda sua equipe a organizar os equipamentos de TI da empresa,
+          acompanhar chamados e manter as informações importantes sempre à mão. É um sistema
+          perfeito para a Prisma.
         </p>
         <div class="hero-actions">
           <RouterLink class="button" to="/cadastro">
@@ -52,7 +53,7 @@
           <div class="preview-heading">
             <div class="preview-brand">
               <span class="preview-mark"><v-icon icon="mdi-cube-outline" size="17" /></span>
-              <span>NEXTECH</span>
+              <span>PRISMA</span>
             </div>
             <span class="preview-menu"><i /><i /><i /></span>
           </div>
@@ -155,16 +156,9 @@
 
     <footer class="site-footer">
       <RouterLink class="brand brand--footer" to="/" aria-label="Nextech - página inicial">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none">
-            <path d="M5 8.5 16 3l11 5.5v15L16 29 5 23.5v-15Z" />
-            <path d="m5.5 8.8 10.5 5.4 10.5-5.4M16 14.5V28" />
-            <path d="m10 5.9 11 5.6" />
-          </svg>
-        </span>
-        <span class="brand-name">NEXTECH<span>.</span></span>
+        <img src="/nextech-logo.png" alt="" />
       </RouterLink>
-      <p>Gestão de inventário e suporte de TI.</p>
+      <p>Feito por: Nextechsoluções.</p>
     </footer>
   </main>
 </template>
@@ -760,19 +754,10 @@
   border-top: 1px solid rgb(37 41 28 / 8%);
 }
 
-.brand--footer .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-}
-
-.brand--footer .brand-mark svg {
-  width: 20px;
-  height: 20px;
-}
-
-.brand--footer .brand-name {
-  font-size: 0.82rem;
+.brand--footer img {
+  height: 38px;
+  width: auto;
+  object-fit: contain;
 }
 
 .site-footer p {

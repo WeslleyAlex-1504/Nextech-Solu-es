@@ -110,15 +110,22 @@ async function salvarUsuario(): Promise<void> {
     }
 
     if (usuarioEditando.value) {
-      await userService.update(usuarioEditando.value.id, payload)
+      const atualizado = await userService.update(usuarioEditando.value.id, payload)
+      usuarios.value = usuarios.value.map((usuario) =>
+        usuario.id === atualizado.id ? atualizado : usuario,
+      )
       sucesso.value = 'Usuário atualizado.'
     } else {
-      await userService.create({ ...payload, active: true, password: formulario.password })
+      const criado = await userService.create({
+        ...payload,
+        active: true,
+        password: formulario.password,
+      })
+      usuarios.value = [...usuarios.value, criado]
       sucesso.value = 'Usuário criado.'
     }
 
     dialogFormulario.value = false
-    await carregarUsuarios()
   } catch (error) {
     if (error instanceof ApiError && error.isValidation) {
       errosCampo.value = Object.fromEntries(

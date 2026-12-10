@@ -82,7 +82,7 @@ async function handleRegister() {
               <path d="m10 5.9 11 5.6" />
             </svg>
           </span>
-          <span class="brand-name">NEXTECH<span>.</span></span>
+          <span class="brand-name">PRISMA<span>.</span></span>
         </RouterLink>
 
         <div class="form-content">
@@ -219,7 +219,7 @@ async function handleRegister() {
           </form>
         </div>
 
-        <p class="copyright">© 2025 Nextech. Todos os direitos reservados.</p>
+        <p class="copyright">© 2025 Prisma. Todos os direitos reservados.</p>
       </div>
 
       <InventoryVisualPanel />

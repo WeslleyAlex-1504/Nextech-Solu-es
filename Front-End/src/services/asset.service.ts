@@ -18,6 +18,9 @@ interface ApiAsset {
   categoria: Asset['category']
   fabricante: string
   modelo: string
+  gpu?: string | null
+  placa_mae?: string | null
+  vram?: string | null
   processador: string | null
   memoria_ram_gb: number | null
   armazenamento: string | null
@@ -40,6 +43,9 @@ const apiFieldToFormField: Record<string, string> = {
   categoria: 'category',
   fabricante: 'manufacturer',
   modelo: 'model',
+  gpu: 'gpu',
+  placa_mae: 'motherboard',
+  vram: 'vram',
   processador: 'processor',
   memoria_ram_gb: 'ram_gb',
   armazenamento: 'storage_info',
@@ -78,6 +84,9 @@ function fromApi(asset: ApiAsset): Asset {
     category: asset.categoria,
     manufacturer: asset.fabricante,
     model: asset.modelo,
+    gpu: asset.gpu ?? null,
+    motherboard: asset.placa_mae ?? null,
+    vram: asset.vram ?? null,
     processor: asset.processador,
     ram_gb: asset.memoria_ram_gb,
     storage_info: asset.armazenamento,
@@ -99,6 +108,9 @@ function toApi(payload: AssetPayload) {
     categoria: payload.category,
     fabricante: payload.manufacturer,
     modelo: payload.model,
+    gpu: payload.gpu,
+    placa_mae: payload.motherboard,
+    vram: payload.vram,
     processador: payload.processor,
     memoria_ram_gb: payload.ram_gb,
     armazenamento: payload.storage_info,
@@ -115,12 +127,33 @@ async function fetchAssets(params: Record<string, string | undefined> = {}): Pro
   return data
 }
 
+const ASSET_CACHE_TTL_MS = 30_000
+const assetCache = new Map<number, { asset: Asset; expiresAt: number }>()
+
+function rememberAsset(asset: Asset): Asset {
+  assetCache.set(asset.id, { asset, expiresAt: Date.now() + ASSET_CACHE_TTL_MS })
+  return asset
+}
+
+function cachedAsset(id: number): Asset | null {
+  const cached = assetCache.get(id)
+  if (!cached) return null
+  if (cached.expiresAt <= Date.now()) {
+    assetCache.delete(id)
+    return null
+  }
+  return cached.asset
+}
+
 async function findById(id: number): Promise<Asset> {
+  const cached = cachedAsset(id)
+  if (cached) return cached
+
   const assets = (await fetchAssets()).map(fromApi)
   const asset = assets.find((item) => item.id === id)
 
   if (!asset) throw new ApiError(404, 'Ativo não encontrado.')
-  return asset
+  return rememberAsset(asset)
 }
 
 export const assetService = {
@@ -134,9 +167,11 @@ export const assetService = {
     const currentPage = Math.max(1, Math.trunc(filters.page ?? 1))
     const perPage = Math.max(1, Math.trunc(filters.per_page ?? 10))
     const start = (currentPage - 1) * perPage
+    const data = assets.slice(start, start + perPage)
+    data.forEach(rememberAsset)
 
     return {
-      data: assets.slice(start, start + perPage),
+      data,
       meta: {
         current_page: currentPage,
         last_page: Math.max(1, Math.ceil(assets.length / perPage)),
@@ -153,41 +188,51 @@ export const assetService = {
   async create(payload: AssetPayload): Promise<Asset> {
     try {
       const { data } = await http.post<ApiAssetResponse>('/ativo', toApi(payload))
-      return fromApi(data.ativo)
+      return rememberAsset(fromApi(data.ativo))
     } catch (error) {
       mapValidationError(error)
     }
   },
 
-  async update(id: number, payload: AssetPayload): Promise<Asset> {
+  async update(code: string, payload: AssetPayload): Promise<Asset> {
     try {
-      const asset = await findById(id)
       const { data } = await http.put<ApiAssetResponse>(
-        `/ativo/${encodeURIComponent(asset.code)}`,
+        `/ativo/${encodeURIComponent(code)}`,
         toApi(payload),
       )
-      return fromApi(data.ativo)
+      return rememberAsset(fromApi(data.ativo))
     } catch (error) {
       mapValidationError(error)
     }
   },
 
-  async retire(id: number): Promise<void> {
-    const asset = await findById(id)
-    await http.put(`/ativo/${encodeURIComponent(asset.code)}`, toApi({
-      code: asset.code,
-      type: asset.type,
-      category: asset.category,
-      manufacturer: asset.manufacturer,
-      model: asset.model,
-      processor: asset.processor,
-      ram_gb: asset.ram_gb,
-      storage_info: asset.storage_info,
-      operating_system: asset.operating_system,
-      location: asset.location,
-      responsible: asset.responsible,
-      status: 'baixado',
-      notes: asset.notes,
-    }))
+  async retire(asset: Asset): Promise<Asset> {
+    const { data } = await http.put<ApiAssetResponse>(
+      `/ativo/${encodeURIComponent(asset.code)}`,
+      toApi({
+        code: asset.code,
+        type: asset.type,
+        category: asset.category,
+        manufacturer: asset.manufacturer,
+        model: asset.model,
+        gpu: asset.gpu,
+        motherboard: asset.motherboard,
+        vram: asset.vram,
+        processor: asset.processor,
+        ram_gb: asset.ram_gb,
+        storage_info: asset.storage_info,
+        operating_system: asset.operating_system,
+        location: asset.location,
+        responsible: asset.responsible,
+        status: 'baixado',
+        notes: asset.notes,
+      }),
+    )
+    return rememberAsset(fromApi(data.ativo))
+  },
+
+  async delete(asset: Pick<Asset, 'id' | 'code'>): Promise<void> {
+    await http.delete(`/ativo/${encodeURIComponent(asset.code)}`)
+    assetCache.delete(asset.id)
   },
 }

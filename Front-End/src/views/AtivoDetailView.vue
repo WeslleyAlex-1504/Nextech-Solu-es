@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService } from '@/services'
 import { useAuthStore } from '@/stores/auth'
 import AssetStatusChip from '@/components/common/AssetStatusChip.vue'
 import type { Asset } from '@/types'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 
 const id = computed(() => Number(route.params.id))
@@ -17,8 +18,9 @@ const erro = ref('')
 const naoEncontrado = ref(false)
 
 const baixado = computed(() => ativo.value?.status === 'baixado' || !!ativo.value?.deleted_at)
-// quem pode editar/baixar (consulta só visualiza); ativo baixado não tem mais ações
-const podeAgir = computed(() => auth.hasRole('admin', 'tecnico') && !baixado.value)
+const podeExcluir = computed(() => auth.hasRole('admin', 'tecnico'))
+// Usuários de consulta só visualizam; ativos baixados mantêm apenas a opção de exclusão.
+const podeAgir = computed(() => podeExcluir.value && !baixado.value)
 
 const fmtData = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString('pt-BR') : '—'
@@ -29,15 +31,24 @@ const fmtDataHora = (iso: string | null | undefined) =>
 const dados = computed(() => {
   const a = ativo.value
   if (!a) return []
+  const especificacoesComputador =
+    a.category === 'computadores'
+      ? [
+          { rotulo: 'Placa de vídeo (GPU)', valor: a.gpu ?? '—' },
+          { rotulo: 'Placa-mãe', valor: a.motherboard ?? '—' },
+          { rotulo: 'VRAM', valor: a.vram ?? '—' },
+          { rotulo: 'Processador', valor: a.processor ?? '—' },
+          { rotulo: 'Memória RAM', valor: a.ram_gb === null ? '—' : `${a.ram_gb} GB` },
+          { rotulo: 'Armazenamento', valor: a.storage_info ?? '—' },
+          { rotulo: 'Sistema operacional', valor: a.operating_system ?? '—' },
+        ]
+      : []
   return [
     { rotulo: 'Tipo', valor: a.type },
     { rotulo: 'Categoria', valor: a.category },
     { rotulo: 'Fabricante', valor: a.manufacturer },
     { rotulo: 'Modelo', valor: a.model },
-    { rotulo: 'Processador', valor: a.processor ?? '—' },
-    { rotulo: 'Memória RAM', valor: a.ram_gb === null ? '—' : `${a.ram_gb} GB` },
-    { rotulo: 'Armazenamento', valor: a.storage_info ?? '—' },
-    { rotulo: 'Sistema operacional', valor: a.operating_system ?? '—' },
+    ...especificacoesComputador,
     { rotulo: 'Localização', valor: a.location ?? '—' },
     { rotulo: 'Responsável', valor: a.responsible ?? '—' },
     { rotulo: 'Cadastrado em', valor: fmtDataHora(a.created_at) },
@@ -64,6 +75,9 @@ const dialogExclusao = ref(false)
 const excluindo = ref(false)
 const erroExclusao = ref('')
 const sucessoBaixa = ref('')
+const dialogExcluirPermanente = ref(false)
+const excluindoPermanentemente = ref(false)
+const erroExclusaoPermanente = ref('')
 
 function abrirExclusao() {
   erroExclusao.value = ''
@@ -72,17 +86,39 @@ function abrirExclusao() {
 }
 
 async function confirmarExclusao() {
+  if (!ativo.value) return
+
   excluindo.value = true
   erroExclusao.value = ''
   try {
-    await assetService.retire(id.value)
+    ativo.value = await assetService.retire(ativo.value)
     dialogExclusao.value = false
     sucessoBaixa.value = 'Equipamento baixado e mantido no histórico.'
-    await carregar()
   } catch (e) {
     erroExclusao.value = e instanceof ApiError ? e.message : 'Não foi possível dar baixa no equipamento.'
   } finally {
     excluindo.value = false
+  }
+}
+
+function abrirExclusaoPermanente() {
+  erroExclusaoPermanente.value = ''
+  dialogExcluirPermanente.value = true
+}
+
+async function confirmarExclusaoPermanente() {
+  if (!ativo.value) return
+
+  excluindoPermanentemente.value = true
+  erroExclusaoPermanente.value = ''
+  try {
+    await assetService.delete(ativo.value)
+    await router.replace('/ativos')
+  } catch (e) {
+    erroExclusaoPermanente.value =
+      e instanceof ApiError ? e.message : 'Não foi possível excluir o equipamento.'
+  } finally {
+    excluindoPermanentemente.value = false
   }
 }
 
@@ -129,6 +165,15 @@ onMounted(carregar)
           Dar baixa
         </v-btn>
       </template>
+      <v-btn
+        v-if="podeExcluir"
+        color="error"
+        variant="text"
+        prepend-icon="mdi-delete-forever-outline"
+        @click="abrirExclusaoPermanente"
+      >
+        Excluir
+      </v-btn>
     </div>
 
     <v-alert v-if="sucessoBaixa" type="success" variant="tonal" class="mb-4">
@@ -177,6 +222,43 @@ onMounted(carregar)
           <v-btn variant="text" :disabled="excluindo" @click="dialogExclusao = false">Cancelar</v-btn>
           <v-btn color="error" :loading="excluindo" @click="confirmarExclusao">
             Confirmar baixa
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+      v-model="dialogExcluirPermanente"
+      max-width="460"
+      :persistent="excluindoPermanentemente"
+    >
+      <v-card class="pa-6">
+        <h2 class="text-title-large font-weight-bold ma-0 mb-2">
+          Excluir equipamento permanentemente?
+        </h2>
+        <p class="text-body-medium ma-0 mb-4">
+          <strong>{{ ativo.code }}</strong> ({{ ativo.manufacturer }} {{ ativo.model }}) será removido
+          do inventário. Esta ação não pode ser desfeita.
+        </p>
+        <v-alert
+          v-if="erroExclusaoPermanente"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+        >
+          {{ erroExclusaoPermanente }}
+        </v-alert>
+        <div class="d-flex justify-end ga-2">
+          <v-btn
+            variant="text"
+            :disabled="excluindoPermanentemente"
+            @click="dialogExcluirPermanente = false"
+          >
+            Cancelar
+          </v-btn>
+          <v-btn color="error" :loading="excluindoPermanentemente" @click="confirmarExclusaoPermanente">
+            Excluir permanentemente
           </v-btn>
         </div>
       </v-card>
