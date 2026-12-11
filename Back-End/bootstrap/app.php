@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         require __DIR__.'/../routes/usuarios.php';
         require __DIR__.'/../routes/login.php';
         require __DIR__.'/../routes/ativo.php';
+        require __DIR__.'/../routes/chamado.php';
     },
     )
     ->withMiddleware(function (Middleware $middleware): void {
