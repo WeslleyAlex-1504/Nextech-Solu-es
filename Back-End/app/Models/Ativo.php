@@ -44,4 +44,9 @@ class Ativo extends Model
             'garantia_ate' => 'date',
         ];
     }
+
+    public function chamados()
+    {
+        return $this->hasMany(Chamado::class, 'ativo_id');
+    }
 }
