@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SidebarMenu from '@/components/layout/SidebarMenu.vue'
-import { menuItems } from '@/config/menuItems'
+import { filterMenuByRole, menuItems } from '@/config/menuItems'
 import { useAuthStore } from '@/stores/auth'
 import { ROLE_LABEL } from '@/types'
 
@@ -14,7 +14,7 @@ const menuAberto = ref(false)
 // telas de acesso ocultam o menu; páginas públicas podem manter o layout interno
 const mostrarMenu = computed(() => !route.meta.hideShell)
 const titulo = computed(() => route.meta.title ?? 'Inventário de TI')
-const itensMenu = computed(() => menuItems)
+const itensMenu = computed(() => filterMenuByRole(menuItems, auth.role))
 
 async function sair() {
   menuAberto.value = false
@@ -38,14 +38,14 @@ async function sair() {
         <v-app-bar-title class="font-weight-bold">{{ titulo }}</v-app-bar-title>
 
         <v-btn
-          to="/dashboard"
+          to="/home"
           color="primary"
           variant="tonal"
-          prepend-icon="mdi-view-dashboard-outline"
-          aria-label="Ir para a Dashboard"
+          prepend-icon="mdi-home-outline"
+          aria-label="Ir para o Início"
           class="mr-2"
         >
-          <span class="d-none d-sm-inline">Dashboard</span>
+          <span class="d-none d-sm-inline">Início</span>
         </v-btn>
         <v-btn
           v-if="auth.isAuthenticated"

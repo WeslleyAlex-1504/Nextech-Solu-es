@@ -7,16 +7,13 @@ import type { ApiErrorBody, User } from '@/types'
 
 // ---------- token (Sanctum, modo Bearer) ----------
 const TOKEN_KEY = 'inventario:token'
-const USER_KEY = 'inventario:user'
+const CACHED_USER_KEY = 'inventario:user'
 
 function isStoredUser(value: unknown): value is User {
   if (typeof value !== 'object' || value === null) return false
-
   const user = value as Record<string, unknown>
-
   return (
     typeof user.id === 'number' &&
-    Number.isInteger(user.id) &&
     typeof user.name === 'string' &&
     typeof user.email === 'string' &&
     isRole(user.role) &&
@@ -32,6 +29,16 @@ export const tokenStorage = {
       return null
     }
   },
+  getUser(): User | null {
+    try {
+      const cached = localStorage.getItem(CACHED_USER_KEY)
+      if (!cached) return null
+      const user: unknown = JSON.parse(cached)
+      return isStoredUser(user) ? user : null
+    } catch {
+      return null
+    }
+  },
   set(token: string): void {
     try {
       localStorage.setItem(TOKEN_KEY, token)
@@ -39,40 +46,17 @@ export const tokenStorage = {
       /* storage indisponível: a sessão vale só até recarregar */
     }
   },
+  setUser(user: User): void {
+    try {
+      localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user))
+    } catch {
+      /* storage indisponível: a sessão vale só até recarregar */
+    }
+  },
   clear(): void {
     try {
       localStorage.removeItem(TOKEN_KEY)
-    } catch {
-      /* ignora */
-    }
-  },
-}
-
-export const userStorage = {
-  get(): User | null {
-    try {
-      const serializedUser = localStorage.getItem(USER_KEY)
-      if (!serializedUser) return null
-
-      const user: unknown = JSON.parse(serializedUser)
-      if (isStoredUser(user)) return user
-
-      localStorage.removeItem(USER_KEY)
-      return null
-    } catch {
-      return null
-    }
-  },
-  set(user: User): void {
-    try {
-      localStorage.setItem(USER_KEY, JSON.stringify(user))
-    } catch {
-      /* storage indisponível: os dados do usuário valem só até recarregar */
-    }
-  },
-  clear(): void {
-    try {
-      localStorage.removeItem(USER_KEY)
+      localStorage.removeItem(CACHED_USER_KEY)
     } catch {
       /* ignora */
     }
@@ -133,7 +117,7 @@ http.interceptors.response.use(
     const apiError = new ApiError(
       status,
       body?.message ?? body?.mensagem ?? defaultMessage(status),
-      body?.errors ?? {},
+      body?.errors ?? body?.erros ?? {},
     )
 
     // 401 no próprio login = senha errada, não é "sessão expirada"

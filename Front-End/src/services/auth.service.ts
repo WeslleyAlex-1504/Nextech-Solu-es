@@ -1,5 +1,4 @@
 import { http } from './http'
-import { unwrap } from './utils'
 import type { LoginCredentials, LoginResponse, RegisterCredentials, User } from '@/types'
 
 interface ApiUsuario {
@@ -10,9 +9,9 @@ interface ApiUsuario {
 }
 
 const roleByPerfil: Record<number, User['role']> = {
-  1: 'admin',
+  3: 'admin',
   2: 'tecnico',
-  3: 'consulta',
+  1: 'consulta',
 }
 
 function mapUsuario(usuario: ApiUsuario): User {
@@ -56,10 +55,5 @@ export const authService = {
 
   async logout(): Promise<void> {
     await http.post('/login/deslogar')
-  },
-
-  async me(): Promise<User> {
-    const { data } = await http.get<User | { data: User }>('/me')
-    return unwrap(data)
   },
 }

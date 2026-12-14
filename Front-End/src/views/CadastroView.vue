@@ -74,7 +74,7 @@ async function handleRegister() {
   <main class="register-page">
     <section class="register-card" aria-label="Cadastro de usuário">
       <div class="register-panel">
-        <RouterLink class="brand" to="/login" aria-label="Voltar para o login">
+        <RouterLink class="brand" to="/" aria-label="Voltar para a página inicial">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none">
               <path d="M5 8.5 16 3l11 5.5v15L16 29 5 23.5v-15Z" />
@@ -82,7 +82,7 @@ async function handleRegister() {
               <path d="m10 5.9 11 5.6" />
             </svg>
           </span>
-          <span class="brand-name">NEXTECH<span>.</span></span>
+          <span class="brand-name">PRISMA<span>.</span></span>
         </RouterLink>
 
         <div class="form-content">
@@ -219,7 +219,7 @@ async function handleRegister() {
           </form>
         </div>
 
-        <p class="copyright">© 2025 Nextech. Todos os direitos reservados.</p>
+        <p class="copyright">© 2025 Prisma. Todos os direitos reservados.</p>
       </div>
 
       <InventoryVisualPanel />

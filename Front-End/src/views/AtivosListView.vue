@@ -177,12 +177,14 @@ onMounted(carregar)
 
       <template #item.equipment="{ item }">
         <div class="font-weight-medium">{{ item.manufacturer }} {{ item.model }}</div>
-        <div class="text-body-small text-medium-emphasis">
+        <div v-if="item.category === 'computadores'" class="text-body-small text-medium-emphasis">
           {{ item.processor ?? '—' }}<template v-if="item.ram_gb"> · {{ item.ram_gb }} GB RAM</template>
         </div>
       </template>
 
-      <template #item.operating_system="{ item }">{{ item.operating_system ?? '—' }}</template>
+      <template #item.operating_system="{ item }">
+        {{ item.category === 'computadores' ? item.operating_system ?? '—' : '—' }}
+      </template>
       <template #item.location="{ item }">{{ item.location ?? '—' }}</template>
       <template #item.responsible="{ item }">{{ item.responsible ?? '—' }}</template>
 

@@ -92,6 +92,7 @@ export interface ApiErrorBody {
   message?: string
   mensagem?: string
   errors?: ValidationErrors
+  erros?: ValidationErrors
 }
 
 // ======================================================================
@@ -272,6 +273,9 @@ export interface Asset extends Timestamps {
   category: AssetCategory
   manufacturer: string
   model: string
+  gpu: string | null
+  motherboard: string | null
+  vram: string | null
   processor: string | null
   ram_gb: number | null
   storage_info: string | null
@@ -298,6 +302,9 @@ export function emptyAssetPayload(): AssetPayload {
     category: 'computadores',
     manufacturer: '',
     model: '',
+    gpu: null,
+    motherboard: null,
+    vram: null,
     processor: null,
     ram_gb: null,
     storage_info: null,

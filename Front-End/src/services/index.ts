@@ -1,4 +1,4 @@
-export { http, registerHttpHandlers, tokenStorage, userStorage } from './http'
+export { http, registerHttpHandlers, tokenStorage } from './http'
 export { ApiError } from './apiError'
 export { authService } from './auth.service'
 export { assetService } from './asset.service'
