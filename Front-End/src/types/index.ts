@@ -369,26 +369,40 @@ export function emptyMaintenancePayload(): MaintenancePayload {
 // ======================================================================
 
 // ---------- status ----------
-export const TICKET_STATUS = ['aberto', 'em_atendimento', 'encerrado'] as const
+export const TICKET_STATUS = [
+  'aberto',
+  'em_andamento',
+  'aguardando',
+  'resolvido',
+  'fechado',
+  'encerrado',
+] as const
 export type TicketStatus = (typeof TICKET_STATUS)[number]
 
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   aberto: 'Aberto',
-  em_atendimento: 'Em atendimento',
+  em_andamento: 'Em andamento',
+  aguardando: 'Aguardando',
+  resolvido: 'Resolvido',
+  fechado: 'Fechado',
   encerrado: 'Encerrado',
 }
 
 export const TICKET_STATUS_OPTIONS = toOptions(TICKET_STATUS, TICKET_STATUS_LABEL)
 
+export function isTicketStatus(value: unknown): value is TicketStatus {
+  return typeof value === 'string' && (TICKET_STATUS as readonly string[]).includes(value)
+}
+
 // ---------- prioridade ----------
-// ATENÇÃO: o plano não define os valores de prioridade. Confirmar com o Dev 1.
-export const TICKET_PRIORITY = ['baixa', 'media', 'alta'] as const
+export const TICKET_PRIORITY = ['baixa', 'media', 'alta', 'urgente'] as const
 export type TicketPriority = (typeof TICKET_PRIORITY)[number]
 
 export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = {
   baixa: 'Baixa',
   media: 'Média',
   alta: 'Alta',
+  urgente: 'Urgente',
 }
 
 export const TICKET_PRIORITY_OPTIONS = toOptions(TICKET_PRIORITY, TICKET_PRIORITY_LABEL)
@@ -401,37 +415,38 @@ export interface Ticket extends Timestamps {
   asset_id: ID
   title: string
   description: string
-  priority: TicketPriority
+  priority: TicketPriority | null
   status: TicketStatus
   opened_by: ID
   assigned_to: ID | null
   closed_at: ISODateTime | null
-  /** Vem preenchido se o back-end carregar a relação. Confirmar com o Dev 1. */
+  opened_by_user?: UserSummary | null
+  assigned_to_user?: UserSummary | null
   asset?: AssetSummary
 }
 
 /** O chamado está pendente (ainda não foi encerrado)? */
 export function isTicketOpen(ticket: Pick<Ticket, 'status'>): boolean {
-  return ticket.status !== 'encerrado'
+  return ticket.status !== 'encerrado' && ticket.status !== 'fechado'
 }
 
-/** Dados do POST /api/tickets. Protocolo, status e quem abriu ficam por conta do back-end. */
+/** Dados do POST /api/chamado. Protocolo, prioridade e situação são definidos pelo back-end. */
 export interface TicketPayload {
   asset_id: ID
   title: string
   description: string
-  priority: TicketPriority
 }
 
-/** Dados do PATCH /api/tickets/{id}. Status 'encerrado' fecha o chamado. */
+/** Dados do PUT /api/chamado/{id}. O encerramento usa um endpoint próprio. */
 export interface TicketUpdatePayload {
   status?: TicketStatus
   priority?: TicketPriority
   assigned_to?: ID | null
 }
 
-/** Query params do GET /api/tickets. */
+/** Filtros do GET /api/chamado. */
 export interface TicketFilters extends PageParams {
   status?: TicketStatus | ''
+  priority?: TicketPriority | ''
   asset_id?: ID
 }

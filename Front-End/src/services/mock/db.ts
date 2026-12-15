@@ -78,7 +78,7 @@ export const tickets: Ticket[] = [
   {
     id: 1, protocol: 'OS-2026-001', asset_id: 6,
     title: 'PC do laboratório não liga', description: 'Ao apertar o botão nada acontece.',
-    priority: 'alta', status: 'em_atendimento', opened_by: 1, assigned_to: 2, closed_at: null,
+    priority: 'alta', status: 'em_andamento', opened_by: 1, assigned_to: 2, closed_at: null,
     created_at: agora, updated_at: agora, asset: { id: 6, code: 'PAT-0006', model: 'ThinkCentre M720' },
   },
   {
