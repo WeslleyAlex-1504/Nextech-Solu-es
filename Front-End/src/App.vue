@@ -12,7 +12,9 @@ const auth = useAuthStore()
 const menuAberto = ref(false)
 
 // telas de acesso ocultam o menu; páginas públicas podem manter o layout interno
-const mostrarMenu = computed(() => !route.meta.hideShell)
+const mostrarMenu = computed(
+  () => !route.meta.hideShell || (auth.isAuthenticated && route.name === 'inicio'),
+)
 const titulo = computed(() => route.meta.title ?? 'Inventário de TI')
 const itensMenu = computed(() => filterMenuByRole(menuItems, auth.role))
 

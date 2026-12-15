@@ -9,12 +9,21 @@ import {
   TICKET_PRIORITY,
   TICKET_STATUS,
 } from '@/types'
-import type { Asset, Paginated, Ticket, User, ValidationErrors } from '@/types'
+import type {
+  Asset,
+  MaintenanceRecord,
+  Paginated,
+  Ticket,
+  User,
+  ValidationErrors,
+} from '@/types'
 
 type Body = Record<string, unknown>
 type Query = Record<string, string | number | undefined>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const MOCK_PASSWORD_RESET_CODE = '1234567890'
+const passwordResetRequests = new Map<string, number>()
 
 function respond(config: InternalAxiosRequestConfig, status: number, data: unknown): AxiosResponse {
   return { data, status, statusText: String(status), headers: {}, config }
@@ -141,6 +150,30 @@ function assetFromApi(body: Body, id: number, createdAt: string, updatedAt = cre
   }
 }
 
+function maintenanceToApi(maintenance: MaintenanceRecord) {
+  const asset = assets.find((item) => item.id === maintenance.asset_id)
+  const ticket = tickets.find((item) => item.id === maintenance.ticket_id)
+  const technician = users.find((item) => item.id === maintenance.technician_id)
+
+  return {
+    id: maintenance.id,
+    ativo_id: maintenance.asset_id,
+    chamado_id: maintenance.ticket_id,
+    tecnico_id: maintenance.technician_id,
+    problema: maintenance.problem,
+    data_intervencao: maintenance.intervention_date,
+    procedimento: maintenance.procedure,
+    resultado: maintenance.result,
+    created_at: maintenance.created_at,
+    updated_at: maintenance.updated_at,
+    ativo: asset ? assetToApi(asset) : null,
+    chamado: ticket
+      ? { id: ticket.id, protocolo: ticket.protocol, titulo: ticket.title }
+      : null,
+    tecnico: technician ? usuarioToApi(technician) : null,
+  }
+}
+
 function userFromToken(config: InternalAxiosRequestConfig) {
   const header = String(config.headers.get('Authorization') ?? '')
   const id = Number(header.replace('Bearer mock-token-', ''))
@@ -171,6 +204,59 @@ export const mockAdapter: AxiosAdapter = async (config) => {
       tipo: 'Bearer',
       usuario: usuarioToApi(user),
     })
+  }
+
+  if (method === 'post' && path === '/login/recuperar-senha') {
+    const email = String(body.email ?? '').trim().toLowerCase()
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw fail(config, 422, 'Informe um endereço de e-mail válido.', {
+        email: ['Informe um endereço de e-mail válido.'],
+      })
+    }
+
+    const user = users.find((item) => item.email.toLowerCase() === email)
+    if (!user) {
+      return ok({ mensagem: 'Se o e-mail estiver cadastrado, você receberá um código.' })
+    }
+
+    passwordResetRequests.set(email, Date.now() + 15 * 60 * 1000)
+    return ok({
+      mensagem: 'Se o e-mail estiver cadastrado, você receberá um código.',
+      codigo_teste: MOCK_PASSWORD_RESET_CODE,
+    })
+  }
+
+  if (method === 'post' && path === '/login/reset-password') {
+    const errors: ValidationErrors = {}
+    const email = String(body.email ?? '').trim().toLowerCase()
+    const code = String(body.codigo ?? '').trim()
+    const newPassword = String(body.nova_senha ?? '')
+    const confirmation = String(body.nova_senha_confirmation ?? '')
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = ['Informe um endereço de e-mail válido.']
+    }
+    if (code.length !== 10) errors.codigo = ['O código deve possuir 10 caracteres.']
+    if (newPassword.length < 8) errors.nova_senha = ['A senha deve possuir pelo menos 8 caracteres.']
+    if (newPassword !== confirmation) {
+      errors.nova_senha = ['A confirmação da senha não confere.']
+    }
+    if (Object.keys(errors).length) {
+      throw fail(config, 422, 'Dados inválidos.', errors)
+    }
+
+    const user = users.find((item) => item.email.toLowerCase() === email)
+    const expiresAt = passwordResetRequests.get(email)
+    if (!user || !expiresAt) throw fail(config, 400, 'Código ou e-mail inválido.')
+    if (Date.now() > expiresAt) {
+      passwordResetRequests.delete(email)
+      throw fail(config, 400, 'Código expirado. Solicite um novo código.')
+    }
+    if (code !== MOCK_PASSWORD_RESET_CODE) throw fail(config, 400, 'Código ou e-mail inválido.')
+
+    user.password = newPassword
+    passwordResetRequests.delete(email)
+    return ok({ mensagem: 'Senha alterada com sucesso!' })
   }
 
   const me = userFromToken(config)
@@ -436,7 +522,140 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     }
   }
 
-  // ---------- manutenções ----------
+  // ---------- manutenções (contrato Laravel) ----------
+  const manutencaoMatch = /^\/manutencao\/(\d+)$/.exec(path)
+  if (path === '/manutencao' || manutencaoMatch) {
+    if (me.role === 'consulta') throw negar()
+
+    if (method === 'get' && path === '/manutencao') {
+      const problem = String(query.problema ?? '').toLocaleLowerCase()
+      const start = String(query.data_inicio ?? '')
+      const end = String(query.data_fim ?? '')
+      const list = maintenances
+        .filter(
+          (item) =>
+            (!query.ativo_id || item.asset_id === Number(query.ativo_id)) &&
+            (!query.chamado_id || item.ticket_id === Number(query.chamado_id)) &&
+            (!query.tecnico_id || item.technician_id === Number(query.tecnico_id)) &&
+            (!problem || item.problem.toLocaleLowerCase().includes(problem)) &&
+            (!start || item.intervention_date.slice(0, 10) >= start) &&
+            (!end || item.intervention_date.slice(0, 10) <= end),
+        )
+        .sort((a, b) => b.id - a.id)
+      return ok(list.map(maintenanceToApi))
+    }
+
+    if (method === 'get' && manutencaoMatch) {
+      const maintenance = maintenances.find((item) => item.id === Number(manutencaoMatch[1]))
+      if (!maintenance) throw fail(config, 404, 'Manutenção não encontrada.')
+      return ok(maintenanceToApi(maintenance))
+    }
+
+    if (method === 'post' && path === '/manutencao') {
+      const errors = required(body, ['ativo_id', 'problema'])
+      const assetId = Number(body.ativo_id)
+      const asset = assets.find((item) => item.id === assetId)
+      if (!asset) errors.ativo_id = ['Equipamento não encontrado.']
+
+      const ticketId =
+        body.chamado_id === null || body.chamado_id === undefined
+          ? null
+          : Number(body.chamado_id)
+      const ticket = ticketId === null ? null : tickets.find((item) => item.id === ticketId)
+      if (ticketId !== null && (!ticket || ticket.asset_id !== assetId)) {
+        errors.chamado_id = ['Selecione um chamado do equipamento informado.']
+      }
+
+      const interventionDate = String(body.data_intervencao ?? new Date().toISOString())
+      if (Number.isNaN(Date.parse(interventionDate))) {
+        errors.data_intervencao = ['Informe uma data válida.']
+      }
+      if (Object.keys(errors).length || !asset) {
+        throw fail(config, 422, 'Dados inválidos.', errors)
+      }
+
+      const now = new Date().toISOString()
+      const maintenance: MaintenanceRecord = {
+        id: counters.maintenance++,
+        asset_id: assetId,
+        ticket_id: ticketId,
+        technician_id: me.id,
+        problem: String(body.problema).trim(),
+        intervention_date: interventionDate,
+        procedure: nullableString(body.procedimento),
+        result: nullableString(body.resultado),
+        asset: { id: asset.id, code: asset.code, model: asset.model },
+        ticket: ticket
+          ? { id: ticket.id, protocol: ticket.protocol, title: ticket.title }
+          : null,
+        technician: { id: me.id, name: me.name },
+        created_at: now,
+        updated_at: now,
+      }
+      maintenances.push(maintenance)
+      return ok(
+        { mensagem: 'Manutenção registrada com sucesso.', manutencao: maintenanceToApi(maintenance) },
+        201,
+      )
+    }
+
+    if (method === 'put' && manutencaoMatch) {
+      const maintenance = maintenances.find((item) => item.id === Number(manutencaoMatch[1]))
+      if (!maintenance) throw fail(config, 404, 'Manutenção não encontrada.')
+      if (me.role !== 'admin' && maintenance.technician_id !== me.id) throw negar()
+
+      const errors: ValidationErrors = {}
+      let ticketId = maintenance.ticket_id
+      if ('chamado_id' in body) {
+        ticketId = body.chamado_id === null ? null : Number(body.chamado_id)
+        const ticket = ticketId === null ? null : tickets.find((item) => item.id === ticketId)
+        if (ticketId !== null && (!ticket || ticket.asset_id !== maintenance.asset_id)) {
+          errors.chamado_id = ['Selecione um chamado do equipamento vinculado.']
+        }
+      }
+      if ('problema' in body && (typeof body.problema !== 'string' || !body.problema.trim())) {
+        errors.problema = ['Informe o problema identificado.']
+      }
+      if (
+        'data_intervencao' in body &&
+        (typeof body.data_intervencao !== 'string' ||
+          Number.isNaN(Date.parse(body.data_intervencao)))
+      ) {
+        errors.data_intervencao = ['Informe uma data válida.']
+      }
+      if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
+      if (Object.keys(body).length === 0) {
+        throw fail(config, 422, 'Informe ao menos um campo para atualizar.')
+      }
+
+      maintenance.ticket_id = ticketId
+      if (typeof body.problema === 'string') maintenance.problem = body.problema.trim()
+      if (typeof body.data_intervencao === 'string') {
+        maintenance.intervention_date = body.data_intervencao
+      }
+      if ('procedimento' in body) maintenance.procedure = nullableString(body.procedimento)
+      if ('resultado' in body) maintenance.result = nullableString(body.resultado)
+      const updatedTicket = tickets.find((item) => item.id === ticketId)
+      maintenance.ticket = updatedTicket
+        ? { id: updatedTicket.id, protocol: updatedTicket.protocol, title: updatedTicket.title }
+        : null
+      maintenance.updated_at = new Date().toISOString()
+      return ok({
+        mensagem: 'Manutenção atualizada com sucesso.',
+        manutencao: maintenanceToApi(maintenance),
+      })
+    }
+
+    if (method === 'delete' && manutencaoMatch) {
+      if (me.role !== 'admin') throw negar()
+      const index = maintenances.findIndex((item) => item.id === Number(manutencaoMatch[1]))
+      if (index < 0) throw fail(config, 404, 'Manutenção não encontrada.')
+      maintenances.splice(index, 1)
+      return ok({ mensagem: 'Manutenção excluída com sucesso.' })
+    }
+  }
+
+  // ---------- manutenções legadas ----------
   if ((m = /^\/assets\/(\d+)\/maintenances$/.exec(path))) {
     const assetId = Number(m[1])
     if (!assets.some((a) => a.id === assetId)) throw fail(config, 404, 'Equipamento não encontrado.')

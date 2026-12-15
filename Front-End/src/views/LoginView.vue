@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import InventoryVisualPanel from '@/components/layout/InventoryVisualPanel.vue'
 import { ApiError } from '@/services/apiError'
+import { authService } from '@/services/auth.service'
 import { useAuthStore } from '@/stores/auth'
 
 const email = ref('')
@@ -10,6 +11,13 @@ const password = ref('')
 const rememberMe = ref(false)
 const showPassword = ref(false)
 const message = ref('')
+const recoveryStep = ref<'login' | 'request' | 'reset'>('login')
+const recoveryLoading = ref(false)
+const recoveryMessage = ref('')
+const recoveryIsSuccess = ref(false)
+const recoveryCode = ref('')
+const newPassword = ref('')
+const confirmNewPassword = ref('')
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -23,7 +31,7 @@ async function handleLogin() {
     const destination =
       typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
         ? redirect
-        : { name: 'ativos' }
+      : { name: 'inicio' }
     await router.replace(destination)
   } catch (error) {
     if (error instanceof ApiError) {
@@ -32,6 +40,76 @@ async function handleLogin() {
     }
 
     throw error
+  }
+}
+
+function startPasswordRecovery() {
+  recoveryStep.value = 'request'
+  recoveryMessage.value = ''
+  recoveryIsSuccess.value = false
+}
+
+function returnToLogin(successMessage = '') {
+  recoveryStep.value = 'login'
+  recoveryIsSuccess.value = !!successMessage
+  recoveryMessage.value = ''
+  recoveryCode.value = ''
+  newPassword.value = ''
+  confirmNewPassword.value = ''
+  password.value = ''
+  message.value = successMessage
+}
+
+async function requestPasswordReset() {
+  recoveryLoading.value = true
+  recoveryMessage.value = ''
+
+  try {
+    const result = await authService.requestPasswordReset(email.value)
+    recoveryStep.value = 'reset'
+    recoveryIsSuccess.value = true
+    recoveryMessage.value = result.testCode
+      ? `Modo de demonstração — use o código ${result.testCode}.`
+      : 'Se o e-mail estiver cadastrado, você receberá um código válido por 15 minutos.'
+  } catch (error) {
+    if (error instanceof ApiError) {
+      recoveryIsSuccess.value = false
+      recoveryMessage.value = error.message
+      return
+    }
+    throw error
+  } finally {
+    recoveryLoading.value = false
+  }
+}
+
+async function submitPasswordReset() {
+  if (newPassword.value !== confirmNewPassword.value) {
+    recoveryIsSuccess.value = false
+    recoveryMessage.value = 'A confirmação da senha não corresponde à nova senha.'
+    return
+  }
+
+  recoveryLoading.value = true
+  recoveryMessage.value = ''
+
+  try {
+    await authService.resetPassword({
+      email: email.value,
+      code: recoveryCode.value,
+      password: newPassword.value,
+      passwordConfirmation: confirmNewPassword.value,
+    })
+    returnToLogin('Senha alterada com sucesso. Entre com sua nova senha.')
+  } catch (error) {
+    if (error instanceof ApiError) {
+      recoveryIsSuccess.value = false
+      recoveryMessage.value = error.message
+      return
+    }
+    throw error
+  } finally {
+    recoveryLoading.value = false
   }
 }
 </script>
@@ -53,10 +131,20 @@ async function handleLogin() {
 
         <div class="form-content">
           <div class="eyebrow"><span></span> PORTAL CORPORATIVO</div>
-          <h1>Bom ter você<br />por aqui.</h1>
-          <p class="intro">Acesse sua conta para acompanhar o inventário da empresa.</p>
+          <h1 v-if="recoveryStep === 'login'">Bom ter você<br />por aqui.</h1>
+          <h1 v-else-if="recoveryStep === 'request'">Recupere seu<br />acesso.</h1>
+          <h1 v-else>Crie uma nova<br />senha.</h1>
+          <p v-if="recoveryStep === 'login'" class="intro">
+            Acesse sua conta para acompanhar o inventário da empresa.
+          </p>
+          <p v-else-if="recoveryStep === 'request'" class="intro">
+            Informe seu e-mail e enviaremos um código para redefinir sua senha.
+          </p>
+          <p v-else class="intro">
+            Digite o código recebido por e-mail e escolha uma nova senha.
+          </p>
 
-          <form class="login-form" @submit.prevent="handleLogin">
+          <form v-if="recoveryStep === 'login'" class="login-form" @submit.prevent="handleLogin">
             <label for="email">E-mail corporativo</label>
             <div class="input-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -75,7 +163,9 @@ async function handleLogin() {
 
             <div class="password-label">
               <label for="password">Senha</label>
-              <a class="text-link" href="#recuperar-senha">Esqueceu a senha?</a>
+              <button class="text-link text-link-button" type="button" @click="startPasswordRecovery">
+                Esqueceu a senha?
+              </button>
             </div>
             <div class="input-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -113,7 +203,14 @@ async function handleLogin() {
               <span>Manter conectado</span>
             </label>
 
-            <p v-if="message" class="form-message" role="status">{{ message }}</p>
+            <p
+              v-if="message"
+              class="form-message"
+              :class="{ 'form-message--success': recoveryIsSuccess }"
+              role="status"
+            >
+              {{ message }}
+            </p>
             <button class="submit-button" type="submit" :disabled="auth.loading">
               {{ auth.loading ? 'Entrando...' : 'Entrar na plataforma' }}
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -127,7 +224,105 @@ async function handleLogin() {
             </p>
           </form>
 
-          <p class="help-text">
+          <form
+            v-else-if="recoveryStep === 'request'"
+            class="login-form recovery-form"
+            @submit.prevent="requestPasswordReset"
+          >
+            <label for="recovery-email">E-mail corporativo</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+                <path d="m4.5 7 7.5 6 7.5-6" />
+              </svg>
+              <input
+                id="recovery-email"
+                v-model="email"
+                type="email"
+                placeholder="nome@empresa.com"
+                autocomplete="email"
+                required
+              />
+            </div>
+            <p
+              v-if="recoveryMessage"
+              class="form-message"
+              :class="{ 'form-message--success': recoveryIsSuccess }"
+              :role="recoveryIsSuccess ? 'status' : 'alert'"
+            >
+              {{ recoveryMessage }}
+            </p>
+            <button class="submit-button" type="submit" :disabled="recoveryLoading">
+              {{ recoveryLoading ? 'Enviando...' : 'Enviar código' }}
+            </button>
+            <button class="back-button" type="button" @click="returnToLogin()">
+              Voltar para entrar
+            </button>
+          </form>
+
+          <form
+            v-else
+            class="login-form recovery-form"
+            @submit.prevent="submitPasswordReset"
+          >
+            <label for="recovery-code">Código de recuperação</label>
+            <div class="input-wrap">
+              <input
+                id="recovery-code"
+                v-model="recoveryCode"
+                type="text"
+                inputmode="text"
+                autocomplete="one-time-code"
+                placeholder="Código de 10 caracteres"
+                minlength="10"
+                maxlength="10"
+                required
+              />
+            </div>
+
+            <label for="new-password">Nova senha</label>
+            <div class="input-wrap">
+              <input
+                id="new-password"
+                v-model="newPassword"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Pelo menos 8 caracteres"
+                minlength="8"
+                required
+              />
+            </div>
+
+            <label for="confirm-new-password">Confirmar nova senha</label>
+            <div class="input-wrap">
+              <input
+                id="confirm-new-password"
+                v-model="confirmNewPassword"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Digite a senha novamente"
+                minlength="8"
+                required
+              />
+            </div>
+
+            <p
+              v-if="recoveryMessage"
+              class="form-message"
+              :class="{ 'form-message--success': recoveryIsSuccess }"
+              :role="recoveryIsSuccess ? 'status' : 'alert'"
+            >
+              {{ recoveryMessage }}
+            </p>
+            <button class="submit-button" type="submit" :disabled="recoveryLoading">
+              {{ recoveryLoading ? 'Salvando...' : 'Redefinir senha' }}
+            </button>
+            <button class="back-button" type="button" @click="returnToLogin()">
+              Voltar para entrar
+            </button>
+          </form>
+
+          <p v-if="recoveryStep === 'login'" class="help-text">
             Precisa de ajuda?
             <a href="mailto:suporte@empresa.com">Fale com o suporte</a>
           </p>
@@ -181,7 +376,7 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
-a {
+.brand {
   color: inherit;
 }
 
@@ -377,8 +572,26 @@ h1 {
   text-decoration: none;
 }
 
+.text-link-button,
+.back-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.back-button {
+  align-self: center;
+  margin-top: 16px;
+  color: #565c48;
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .text-link:hover,
-.help-text a:hover {
+.help-text a:hover,
+.back-button:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -448,6 +661,14 @@ h1 {
   color: #6b463c;
   font-size: 11px;
   line-height: 1.5;
+}
+
+.form-message--success {
+  color: #566348;
+}
+
+.recovery-form .form-message {
+  margin-top: 2px;
 }
 
 .submit-button {

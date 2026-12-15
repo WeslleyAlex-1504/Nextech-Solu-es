@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService } from '@/services'
 import { useAuthStore } from '@/stores/auth'
 import AssetStatusChip from '@/components/common/AssetStatusChip.vue'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import type { Asset } from '@/types'
 
 const route = useRoute()
@@ -126,7 +127,14 @@ onMounted(carregar)
 </script>
 
 <template>
-  <v-progress-linear v-if="carregando && !ativo" indeterminate color="primary" />
+  <div v-if="carregando" class="d-flex flex-column ga-4">
+    <v-card class="pa-6">
+      <LoadingSkeleton type="article" label="Carregando equipamento..." />
+    </v-card>
+    <v-card class="pa-6">
+      <LoadingSkeleton type="article" label="Carregando detalhes do equipamento..." />
+    </v-card>
+  </div>
 
   <v-alert v-else-if="naoEncontrado" type="warning" variant="tonal">
     Equipamento não encontrado.

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService } from '@/services'
 import { useAuthStore } from '@/stores/auth'
 import AssetStatusChip from '@/components/common/AssetStatusChip.vue'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import { ASSET_STATUS_OPTIONS, isAssetStatus } from '@/types'
 import type { Asset, AssetStatus } from '@/types'
 
@@ -157,12 +158,15 @@ onMounted(carregar)
     </template>
   </v-alert>
 
-  <v-card>
+  <v-card v-if="carregando" class="pa-4">
+    <LoadingSkeleton type="table" label="Carregando equipamentos..." />
+  </v-card>
+
+  <v-card v-else>
     <v-data-table-server
       :headers="headers"
       :items="ativos"
       :items-length="total"
-      :loading="carregando"
       :page="page"
       :items-per-page="perPage"
       :items-per-page-options="[10, 20, 50]"
