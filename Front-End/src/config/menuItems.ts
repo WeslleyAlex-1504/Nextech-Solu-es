@@ -13,6 +13,12 @@ export interface MenuItem {
 export const menuItems: MenuItem[] = [
   { title: 'Início', icon: 'mdi-home-outline', to: '/home' },
   { title: 'Ativos', icon: 'mdi-laptop', to: '/ativos' },
+  {
+    title: 'Manutenções',
+    icon: 'mdi-wrench-outline',
+    to: '/manutencoes',
+    roles: ['admin', 'tecnico'],
+  },
   { title: 'Chamados', icon: 'mdi-ticket-outline', to: '/chamados' },
   { title: 'Usuários', icon: 'mdi-account-group', to: '/usuarios', roles: ['admin'] },
 ]

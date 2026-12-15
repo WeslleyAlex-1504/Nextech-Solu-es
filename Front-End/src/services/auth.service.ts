@@ -56,4 +56,30 @@ export const authService = {
   async logout(): Promise<void> {
     await http.post('/login/deslogar')
   },
+
+  async requestPasswordReset(email: string): Promise<{ message: string; testCode?: string }> {
+    const { data } = await http.post<{ mensagem?: string; codigo_teste?: string }>(
+      '/login/recuperar-senha',
+      { email: email.trim() },
+    )
+
+    return {
+      message: data.mensagem ?? 'Se o e-mail estiver cadastrado, você receberá um código.',
+      ...(data.codigo_teste ? { testCode: data.codigo_teste } : {}),
+    }
+  },
+
+  async resetPassword(input: {
+    email: string
+    code: string
+    password: string
+    passwordConfirmation: string
+  }): Promise<void> {
+    await http.post('/login/reset-password', {
+      email: input.email.trim(),
+      codigo: input.code.trim(),
+      nova_senha: input.password,
+      nova_senha_confirmation: input.passwordConfirmation,
+    })
+  },
 }

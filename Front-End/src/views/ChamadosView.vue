@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService, ticketService, userService } from '@/services'
 import { useAuthStore } from '@/stores/auth'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import {
   TICKET_PRIORITY_LABEL,
   TICKET_PRIORITY_OPTIONS,
@@ -56,6 +57,7 @@ const erroAtivos = ref('')
 const sucesso = ref('')
 const erroAcao = ref('')
 const salvando = ref(false)
+const carregandoEquipe = ref(false)
 const encerrandoId = ref<number | null>(null)
 const excluindoId = ref<number | null>(null)
 
@@ -306,11 +308,14 @@ async function abrirEdicao(chamado: Ticket): Promise<void> {
   sucesso.value = ''
   dialogEditar.value = true
 
+  carregandoEquipe.value = true
   try {
     usuarios.value = await userService.list()
   } catch (error) {
     erroAcao.value =
       error instanceof ApiError ? error.message : 'Não foi possível carregar a equipe.'
+  } finally {
+    carregandoEquipe.value = false
   }
 }
 
@@ -446,7 +451,14 @@ onMounted(() => {
         label="Prioridade"
         hide-details
       />
+      <LoadingSkeleton
+        v-if="carregandoAtivos"
+        class="filtros__ativo-skeleton"
+        type="list-item"
+        label="Carregando equipamentos..."
+      />
       <v-select
+        v-else
         v-model="filtros.asset_id"
         :items="opcoesAtivos"
         label="Equipamento"
@@ -462,12 +474,15 @@ onMounted(() => {
     </div>
   </v-card>
 
-  <v-card>
+  <v-card v-if="carregando" class="pa-4">
+    <LoadingSkeleton type="table" label="Carregando chamados..." />
+  </v-card>
+
+  <v-card v-else>
     <v-data-table-server
       :headers="headers"
       :items="itensDaPagina"
       :items-length="total"
-      :loading="carregando"
       :page="page"
       :items-per-page="perPage"
       :items-per-page-options="[10, 20, 50]"
@@ -572,11 +587,16 @@ onMounted(() => {
     <v-card class="pa-6">
       <h2 class="text-title-large font-weight-bold mb-4">Novo chamado</h2>
       <v-form @submit.prevent="criarChamado">
+        <LoadingSkeleton
+          v-if="carregandoAtivos"
+          type="list-item"
+          label="Carregando equipamentos..."
+        />
         <v-select
+          v-else
           v-model="novoChamado.asset_id"
           :items="ativos.map((ativo) => ({ title: `${ativo.code} · ${ativo.manufacturer} ${ativo.model}`, value: ativo.id }))"
           label="Equipamento *"
-          :loading="carregandoAtivos"
           :error-messages="errosFormulario.asset_id"
           @update:model-value="errosFormulario.asset_id = ''"
         />
@@ -606,31 +626,55 @@ onMounted(() => {
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="dialogEditar" max-width="560" :persistent="salvando">
+  <v-dialog
+    v-model="dialogEditar"
+    max-width="560"
+    :persistent="salvando || carregandoEquipe"
+  >
     <v-card class="pa-6">
       <h2 class="text-title-large font-weight-bold mb-1">Gerenciar chamado</h2>
       <p class="text-body-medium text-medium-emphasis mb-4">
         {{ chamadoSelecionado?.protocol }} · {{ chamadoSelecionado?.title }}
       </p>
-      <v-select
-        v-model="edicao.status"
-        :items="TICKET_STATUS_OPTIONS.filter((option) => ['aberto', 'em_andamento', 'aguardando', 'resolvido'].includes(option.value))"
-        label="Situação"
+      <LoadingSkeleton
+        v-if="carregandoEquipe"
+        type="article"
+        label="Carregando equipe..."
       />
-      <v-select v-model="edicao.priority" :items="TICKET_PRIORITY_OPTIONS" label="Prioridade" />
-      <v-select
-        v-model="edicao.assigned_to"
-        :items="opcoesEquipe"
-        label="Responsável"
-        item-title="title"
-        item-value="value"
-      />
+      <template v-else>
+        <v-select
+          v-model="edicao.status"
+          :items="TICKET_STATUS_OPTIONS.filter((option) => ['aberto', 'em_andamento', 'aguardando', 'resolvido'].includes(option.value))"
+          label="Situação"
+        />
+        <v-select v-model="edicao.priority" :items="TICKET_PRIORITY_OPTIONS" label="Prioridade" />
+        <v-select
+          v-model="edicao.assigned_to"
+          :items="opcoesEquipe"
+          label="Responsável"
+          item-title="title"
+          item-value="value"
+        />
+      </template>
       <v-alert v-if="erroAcao" type="error" variant="tonal" class="mb-4">
         {{ erroAcao }}
       </v-alert>
       <div class="d-flex justify-end ga-2 mt-2">
-        <v-btn variant="text" :disabled="salvando" @click="dialogEditar = false">Cancelar</v-btn>
-        <v-btn color="primary" :loading="salvando" @click="salvarEdicao">Salvar alterações</v-btn>
+        <v-btn
+          variant="text"
+          :disabled="salvando || carregandoEquipe"
+          @click="dialogEditar = false"
+        >
+          Cancelar
+        </v-btn>
+        <v-btn
+          color="primary"
+          :loading="salvando"
+          :disabled="carregandoEquipe"
+          @click="salvarEdicao"
+        >
+          Salvar alterações
+        </v-btn>
       </div>
     </v-card>
   </v-dialog>

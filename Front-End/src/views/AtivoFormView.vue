@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, assetService } from '@/services'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import {
   ASSET_CATEGORY_OPTIONS,
   ASSET_STATUS_OPTIONS,
@@ -216,9 +217,13 @@ onMounted(async () => {
     <v-alert v-if="erroGeral" type="error" variant="tonal" class="mb-4">{{ erroGeral }}</v-alert>
 
     <v-card class="pa-6">
-      <v-progress-linear v-if="carregando" indeterminate color="primary" class="mb-4" />
+      <LoadingSkeleton
+        v-if="carregando"
+        type="article"
+        label="Carregando dados do equipamento..."
+      />
 
-      <v-form :disabled="carregando || salvando" @submit.prevent="salvar">
+      <v-form v-else :disabled="salvando" @submit.prevent="salvar">
         <div class="form-grid">
           <v-text-field
             v-model="form.code"

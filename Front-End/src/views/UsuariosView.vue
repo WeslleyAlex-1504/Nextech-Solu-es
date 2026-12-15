@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError, userService } from '@/services'
 import { useAuthStore } from '@/stores/auth'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import { ROLE_LABEL, ROLE_OPTIONS } from '@/types'
 import type { Role, User } from '@/types'
 
@@ -213,7 +214,14 @@ onMounted(carregarUsuarios)
       />
     </div>
 
-    <v-data-table :headers="headers" :items="usuariosFiltrados" :loading="carregando" item-value="id">
+    <LoadingSkeleton
+      v-if="carregando"
+      class="pa-4"
+      type="table"
+      label="Carregando usuários..."
+    />
+
+    <v-data-table v-else :headers="headers" :items="usuariosFiltrados" item-value="id">
       <template #item.role="{ item }">{{ ROLE_LABEL[item.role] }}</template>
 
       <template #item.active="{ item }">

@@ -333,24 +333,31 @@ export interface MaintenanceRecord extends Timestamps {
   /** Chamado/OS ao qual a intervenção está vinculada (opcional). */
   ticket_id: ID | null
   problem: string
-  intervention_date: ISODate
-  procedure: string
-  result: string
+  intervention_date: ISODateTime
+  procedure: string | null
+  result: string | null
   technician_id: ID
-  /** Vem preenchido se o back-end carregar a relação. Confirmar com o Dev 1. */
-  technician?: UserSummary
+  asset?: AssetSummary | null
+  ticket?: Pick<Ticket, 'id' | 'protocol' | 'title'> | null
+  technician?: UserSummary | null
 }
 
-/**
- * Dados do POST /api/assets/{id}/maintenances.
- * O técnico não é enviado: assume-se que o back-end usa o usuário logado.
- */
 export interface MaintenancePayload {
   problem: string
   intervention_date: ISODate
-  procedure: string
-  result: string
+  procedure: string | null
+  result: string | null
   ticket_id?: ID | null
+}
+
+/** Filtros do GET /api/manutencao. */
+export interface MaintenanceFilters {
+  asset_id?: ID
+  ticket_id?: ID
+  technician_id?: ID
+  problem?: string
+  date_from?: ISODate
+  date_to?: ISODate
 }
 
 /** Valores iniciais do formulário de nova intervenção (data = hoje). */
@@ -358,8 +365,8 @@ export function emptyMaintenancePayload(): MaintenancePayload {
   return {
     problem: '',
     intervention_date: todayISODate(),
-    procedure: '',
-    result: '',
+    procedure: null,
+    result: null,
     ticket_id: null,
   }
 }

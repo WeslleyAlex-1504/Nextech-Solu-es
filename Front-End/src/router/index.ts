@@ -53,6 +53,12 @@ const router = createRouter({
       component: () => import('@/views/ChamadosView.vue'),
     },
     {
+      path: '/manutencoes',
+      name: 'manutencoes',
+      meta: { title: 'Manutenções', roles: ['admin', 'tecnico'] },
+      component: () => import('@/views/ManutencoesView.vue'),
+    },
+    {
       path: '/usuarios',
       name: 'usuarios',
       meta: { title: 'Usuários', roles: ['admin'] },
@@ -97,7 +103,7 @@ router.beforeEach((to) => {
   }
 
   if (to.name === 'login' && auth.isAuthenticated) {
-    return { name: 'ativos' }
+    return { name: 'inicio' }
   }
 
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) {
