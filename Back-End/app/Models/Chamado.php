@@ -38,4 +38,9 @@ class Chamado extends Model
     {
         return $this->belongsTo(Usuario::class, 'atribuido_para');
     }
+
+    public function manutencoes()
+    {
+        return $this->hasMany(Manutencao::class, 'chamado_id');
+    }
 }
