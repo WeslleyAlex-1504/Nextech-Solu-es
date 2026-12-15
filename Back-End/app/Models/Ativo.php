@@ -49,4 +49,9 @@ class Ativo extends Model
     {
         return $this->hasMany(Chamado::class, 'ativo_id');
     }
+
+    public function manutencoes()
+    {
+        return $this->hasMany(Manutencao::class, 'ativo_id');
+    }
 }

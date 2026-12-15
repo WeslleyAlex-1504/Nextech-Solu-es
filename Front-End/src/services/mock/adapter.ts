@@ -481,7 +481,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
 
   if (method === 'post' && path === '/tickets') {
     if (!podeEscrever) throw negar()
-    const errors = required(body, ['asset_id', 'title', 'description', 'priority'])
+    const errors = required(body, ['asset_id', 'title', 'description'])
     if (body.priority && !TICKET_PRIORITY.includes(body.priority as never)) errors.priority = ['Prioridade inválida.']
     if (Object.keys(errors).length) throw fail(config, 422, 'Dados inválidos.', errors)
     const asset = assets.find((a) => a.id === Number(body.asset_id))
@@ -489,7 +489,7 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     const agora = new Date().toISOString()
     const id = counters.ticket++
     const novo = {
-      ...body, id, asset_id: asset.id,
+      ...body, priority: body.priority ?? null, id, asset_id: asset.id,
       protocol: `OS-${new Date().getFullYear()}-${String(id).padStart(3, '0')}`,
       status: 'aberto', opened_by: me.id, assigned_to: null, closed_at: null,
       created_at: agora, updated_at: agora,
@@ -509,6 +509,14 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     Object.assign(ticket, body, { updated_at: new Date().toISOString() })
     if (ticket.status === 'encerrado' && !ticket.closed_at) ticket.closed_at = new Date().toISOString()
     return ok({ data: ticket })
+  }
+
+  if (method === 'delete' && (m = /^\/tickets\/(\d+)$/.exec(path))) {
+    if (!podeEscrever) throw negar()
+    const index = tickets.findIndex((ticket) => ticket.id === Number(m![1]))
+    if (index < 0) throw fail(config, 404, 'Chamado não encontrado.')
+    tickets.splice(index, 1)
+    return ok({ mensagem: 'Chamado excluído com sucesso.' })
   }
 
   throw fail(config, 404, `Rota não encontrada no mock: ${method.toUpperCase()} ${path}`)

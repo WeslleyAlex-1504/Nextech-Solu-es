@@ -22,4 +22,19 @@ class Usuario extends Authenticatable
     protected $hidden = [
         'senha'
     ];
+
+    public function manutencoes()
+    {
+        return $this->hasMany(Manutencao::class, 'tecnico_id');
+    }
+
+    public function chamadosAbertos()
+    {
+        return $this->hasMany(Chamado::class, 'aberto_por');
+    }
+
+    public function chamadosAtribuidos()
+    {
+        return $this->hasMany(Chamado::class, 'atribuido_para');
+    }
 }
