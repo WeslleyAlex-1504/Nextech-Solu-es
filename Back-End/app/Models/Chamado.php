@@ -43,4 +43,9 @@ class Chamado extends Model
     {
         return $this->hasMany(Manutencao::class, 'chamado_id');
     }
+
+    public function mensagens()
+    {
+        return $this->hasMany(Mensagem::class, 'chamado_id');
+    }
 }
