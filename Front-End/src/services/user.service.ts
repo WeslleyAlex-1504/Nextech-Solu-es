@@ -1,6 +1,6 @@
 import { ApiError } from './apiError'
 import { http } from './http'
-import type { Role, User, UserPayload } from '@/types'
+import type { Role, User, UserPayload, UserUpdatePayload } from '@/types'
 
 interface ApiUsuario {
   id: number
@@ -121,7 +121,7 @@ export const userService = {
     }
   },
 
-  async update(id: number, payload: Partial<Omit<UserPayload, 'password'>>): Promise<User> {
+  async update(id: number, payload: UserUpdatePayload): Promise<User> {
     try {
       const { data } = await http.put(`/usuarios/${id}`, toApi(payload))
       return fromApi(getUsuario(data))

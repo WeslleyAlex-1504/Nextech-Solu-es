@@ -60,7 +60,7 @@ export interface PaginationMeta {
   total: number
 }
 
-/** Lista paginada. Todo GET de coleção grande (ativos, chamados) devolve isto. */
+/** Formato paginado normalizado pelos services do front-end. */
 export interface Paginated<T> {
   data: T[]
   meta: PaginationMeta
@@ -127,17 +127,17 @@ export interface User {
 /** Versão mínima de um usuário, usada quando outro registro o referencia (técnico, responsável). */
 export type UserSummary = Pick<User, 'id' | 'name'>
 
-/** Dados para criar um usuário (POST /api/users). A senha nunca volta da API. */
+/** Dados para criar um usuário (POST /api/usuarios). A senha nunca volta da API. */
 export interface UserPayload {
   name: string
   email: string
   role: Role
-  active?: boolean
+  active: boolean
   password: string
 }
 
-/** Dados para editar (PATCH /api/users/{id}): qualquer campo, inclusive nenhum. */
-export type UserUpdatePayload = Partial<UserPayload>
+/** Campos aceitos em PUT /api/usuarios/{id}; ativo é alterado por DELETE. */
+export type UserUpdatePayload = Partial<Pick<UserPayload, 'name' | 'email' | 'role'>>
 
 // ---------- autenticação ----------
 export interface LoginCredentials {
@@ -378,7 +378,7 @@ export function emptyMaintenancePayload(): MaintenancePayload {
 // ---------- status ----------
 export const TICKET_STATUS = [
   'aberto',
-  'em_andamento',
+  'em_atendimento',
   'aguardando',
   'resolvido',
   'fechado',
@@ -388,7 +388,7 @@ export type TicketStatus = (typeof TICKET_STATUS)[number]
 
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   aberto: 'Aberto',
-  em_andamento: 'Em andamento',
+  em_atendimento: 'Em atendimento',
   aguardando: 'Aguardando',
   resolvido: 'Resolvido',
   fechado: 'Fechado',
@@ -415,8 +415,10 @@ export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = {
 export const TICKET_PRIORITY_OPTIONS = toOptions(TICKET_PRIORITY, TICKET_PRIORITY_LABEL)
 
 // ---------- chamado / ordem de serviço ----------
-export interface Ticket extends Timestamps {
+export interface Ticket extends Omit<Timestamps, 'created_at' | 'updated_at'> {
   id: ID
+  created_at: ISODateTime | null
+  updated_at: ISODateTime | null
   /** Número da OS, único. Ex.: "OS-2026-001". */
   protocol: string
   asset_id: ID
@@ -424,7 +426,7 @@ export interface Ticket extends Timestamps {
   description: string
   priority: TicketPriority | null
   status: TicketStatus
-  opened_by: ID
+  opened_by: ID | null
   assigned_to: ID | null
   closed_at: ISODateTime | null
   opened_by_user?: UserSummary | null
@@ -445,8 +447,10 @@ export interface TicketPayload {
 }
 
 /** Dados do PUT /api/chamado/{id}. O encerramento usa um endpoint próprio. */
+export type TicketUpdateStatus = Exclude<TicketStatus, 'encerrado'>
+
 export interface TicketUpdatePayload {
-  status?: TicketStatus
+  status?: TicketUpdateStatus
   priority?: TicketPriority
   assigned_to?: ID | null
 }

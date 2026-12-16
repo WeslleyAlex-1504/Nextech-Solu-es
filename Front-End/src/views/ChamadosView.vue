@@ -17,6 +17,7 @@ import type {
   TicketPriority,
   TicketStatus,
   TicketUpdatePayload,
+  TicketUpdateStatus,
   User,
 } from '@/types'
 
@@ -53,6 +54,7 @@ const usuarios = ref<User[]>([])
 const carregando = ref(false)
 const carregandoAtivos = ref(false)
 const erro = ref('')
+const chamadosInvalidos = ref(0)
 const erroAtivos = ref('')
 const sucesso = ref('')
 const erroAcao = ref('')
@@ -74,12 +76,22 @@ const novoChamado = reactive({
 })
 
 const edicao = reactive({
-  status: '' as TicketStatus | '',
+  status: '' as TicketUpdateStatus | '',
   priority: '' as TicketPriority | '',
   assigned_to: null as number | null,
 })
 
 const opcoesStatus = [{ title: 'Todas as situações', value: '' }, ...TICKET_STATUS_OPTIONS]
+const statusEditaveis: TicketUpdateStatus[] = [
+  'aberto',
+  'em_andamento',
+  'aguardando',
+  'resolvido',
+]
+const opcoesStatusEdicao = statusEditaveis.map((value) => ({
+  title: TICKET_STATUS_LABEL[value],
+  value,
+}))
 const opcoesPrioridade = [{ title: 'Todas as prioridades', value: '' }, ...TICKET_PRIORITY_OPTIONS]
 const opcoesAtivos = computed(() => [
   { title: 'Todos os equipamentos', value: '' },
@@ -146,6 +158,7 @@ async function carregar(): Promise<void> {
   const id = ++ultimaRequisicao
   carregando.value = true
   erro.value = ''
+  chamadosInvalidos.value = 0
   try {
     const res = await ticketService.list({
       status: filtros.status,
@@ -154,8 +167,10 @@ async function carregar(): Promise<void> {
     })
     if (id !== ultimaRequisicao) return
     chamados.value = res.data
+    chamadosInvalidos.value = res.invalidRecords
   } catch (error) {
     if (id !== ultimaRequisicao) return
+    chamados.value = []
     erro.value = error instanceof ApiError ? error.message : 'Erro ao carregar os chamados.'
   } finally {
     if (id === ultimaRequisicao) carregando.value = false
@@ -214,8 +229,19 @@ function limparFiltros(): void {
   filtros.asset_id = ''
 }
 
-function formatarData(data: string): string {
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(new Date(data))
+function formatarData(data: string | null): string {
+  if (!data) return '—'
+  const date = new Date(data)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date)
+}
+
+function nomeAutor(chamado: Ticket): string {
+  return (
+    chamado.opened_by_user?.name ??
+    (chamado.opened_by ? `Usuário #${chamado.opened_by}` : 'Usuário não identificado')
+  )
 }
 
 function corSituacao(status: TicketStatus): string {
@@ -299,9 +325,7 @@ async function criarChamado(): Promise<void> {
 
 async function abrirEdicao(chamado: Ticket): Promise<void> {
   chamadoSelecionado.value = chamado
-  edicao.status = ['aberto', 'em_andamento', 'aguardando', 'resolvido'].includes(chamado.status)
-    ? chamado.status
-    : ''
+  edicao.status = statusEditaveis.find((status) => status === chamado.status) ?? ''
   edicao.priority = chamado.priority ?? ''
   edicao.assigned_to = chamado.assigned_to
   erroAcao.value = ''
@@ -342,7 +366,11 @@ async function salvarEdicao(): Promise<void> {
     await carregar()
   } catch (error) {
     erroAcao.value =
-      error instanceof ApiError ? error.message : 'Não foi possível atualizar o chamado.'
+      error instanceof ApiError
+        ? error.isValidation
+          ? (Object.values(error.errors).flat()[0] ?? error.message)
+          : error.message
+        : 'Não foi possível atualizar o chamado.'
   } finally {
     salvando.value = false
   }
@@ -415,6 +443,14 @@ onMounted(() => {
 
   <v-alert v-if="erro" type="error" variant="tonal" class="mb-4">
     {{ erro }}
+    <template #append>
+      <v-btn variant="text" @click="carregar">Tentar de novo</v-btn>
+    </template>
+  </v-alert>
+  <v-alert v-if="chamadosInvalidos" type="warning" variant="tonal" class="mb-4">
+    {{ chamadosInvalidos }}
+    {{ chamadosInvalidos === 1 ? 'chamado foi ignorado' : 'chamados foram ignorados' }}
+    porque a API retornou dados inválidos. Os detalhes estão no console do navegador.
     <template #append>
       <v-btn variant="text" @click="carregar">Tentar de novo</v-btn>
     </template>
@@ -644,7 +680,7 @@ onMounted(() => {
       <template v-else>
         <v-select
           v-model="edicao.status"
-          :items="TICKET_STATUS_OPTIONS.filter((option) => ['aberto', 'em_andamento', 'aguardando', 'resolvido'].includes(option.value))"
+          :items="opcoesStatusEdicao"
           label="Situação"
         />
         <v-select v-model="edicao.priority" :items="TICKET_PRIORITY_OPTIONS" label="Prioridade" />
@@ -706,7 +742,7 @@ onMounted(() => {
       <div class="detail-grid text-body-medium">
         <div><strong>Equipamento</strong><br />{{ chamadoSelecionado.asset?.code ?? `Ativo #${chamadoSelecionado.asset_id}` }}</div>
         <div><strong>Responsável</strong><br />{{ nomeResponsavel(chamadoSelecionado) }}</div>
-        <div><strong>Aberto por</strong><br />{{ chamadoSelecionado.opened_by_user?.name ?? `Usuário #${chamadoSelecionado.opened_by}` }}</div>
+        <div><strong>Aberto por</strong><br />{{ nomeAutor(chamadoSelecionado) }}</div>
         <div><strong>Data de abertura</strong><br />{{ formatarData(chamadoSelecionado.created_at) }}</div>
       </div>
       <div class="d-flex justify-end mt-6">

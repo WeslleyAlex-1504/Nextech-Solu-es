@@ -184,7 +184,7 @@ class ChamadoController extends Controller
                 'required',
                 Rule::in([
                     'aberto',
-                    'em_andamento',
+                    'em_atendimento',
                     'aguardando',
                     'resolvido',
                     'fechado'

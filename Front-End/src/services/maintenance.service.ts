@@ -142,6 +142,7 @@ export const maintenanceService = {
           data_inicio: filters.date_from,
           data_fim: filters.date_to,
         }),
+        timeout: 30_000,
       })
       return recordsFromResponse(data).map(fromApi)
     } catch (error) {

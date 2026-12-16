@@ -123,7 +123,10 @@ function toApi(payload: AssetPayload) {
 }
 
 async function fetchAssets(params: Record<string, string | undefined> = {}): Promise<ApiAsset[]> {
-  const { data } = await http.get<ApiAsset[]>('/ativo', { params: cleanParams(params) })
+  const { data } = await http.get<ApiAsset[]>('/ativo', {
+    params: cleanParams(params),
+    timeout: 30_000,
+  })
   return data
 }
 

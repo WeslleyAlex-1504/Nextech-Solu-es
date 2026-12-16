@@ -25,7 +25,13 @@ registerHttpHandlers({
   },
   // TODO (Fase 2): trocar console por snackbar global
   onForbidden: (e) => console.warn('[403]', e.message),
-  onServerError: (e) => console.error('[erro]', e.status, e.message),
+  onServerError: (error, context) =>
+    console.error('[API] Falha na requisição', {
+      ...context,
+      status: error.status,
+      message: error.message,
+      errors: error.errors,
+    }),
 })
 
 async function inicializar(): Promise<void> {
