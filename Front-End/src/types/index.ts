@@ -378,7 +378,7 @@ export function emptyMaintenancePayload(): MaintenancePayload {
 // ---------- status ----------
 export const TICKET_STATUS = [
   'aberto',
-  'em_andamento',
+  'em_atendimento',
   'aguardando',
   'resolvido',
   'fechado',
@@ -388,7 +388,7 @@ export type TicketStatus = (typeof TICKET_STATUS)[number]
 
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   aberto: 'Aberto',
-  em_andamento: 'Em andamento',
+  em_atendimento: 'Em atendimento',
   aguardando: 'Aguardando',
   resolvido: 'Resolvido',
   fechado: 'Fechado',
