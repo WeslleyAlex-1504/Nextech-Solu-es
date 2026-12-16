@@ -37,4 +37,9 @@ class Usuario extends Authenticatable
     {
         return $this->hasMany(Chamado::class, 'atribuido_para');
     }
+
+    public function mensagensEnviadas()
+    {
+        return $this->hasMany(Mensagem::class, 'remetente_id');
+    }
 }
