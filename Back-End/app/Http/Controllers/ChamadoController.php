@@ -284,7 +284,7 @@ class ChamadoController extends Controller
             ], 422);
         }
 
-        $dados['situacao'] = 'em_andamento';
+        $dados['situacao'] = 'em_atendimento';
 
         $chamado->update($dados);
 
