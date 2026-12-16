@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios'
-import type { AxiosInstance } from 'axios'
+import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 import { ApiError } from './apiError'
 import { mockAdapter } from './mock/adapter'
 import { isRole } from '@/types'
@@ -69,7 +69,14 @@ export const tokenStorage = {
 interface HttpHandlers {
   onUnauthorized?: () => void
   onForbidden?: (error: ApiError) => void
-  onServerError?: (error: ApiError) => void
+  onServerError?: (
+    error: ApiError,
+    context: { method?: string; url?: string; code?: string },
+  ) => void
+}
+
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  networkRetry?: boolean
 }
 
 let handlers: HttpHandlers = {}
@@ -111,12 +118,31 @@ function defaultMessage(status: number): string {
 
 http.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiErrorBody>) => {
+  async (error: AxiosError<ApiErrorBody>) => {
+    const request = error.config as RetryableRequestConfig | undefined
+    const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+    const canRetry =
+      request?.method?.toLowerCase() === 'get' &&
+      !error.response &&
+      !timedOut &&
+      error.code !== 'ERR_CANCELED' &&
+      !request.networkRetry
+
+    if (canRetry && request) {
+      request.networkRetry = true
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      return http.request(request)
+    }
+
     const status = error.response?.status ?? 0
     const body = error.response?.data
+    const message =
+      timedOut
+        ? 'A API demorou demais para responder. Tente novamente.'
+        : (body?.message ?? body?.mensagem ?? defaultMessage(status))
     const apiError = new ApiError(
       status,
-      body?.message ?? body?.mensagem ?? defaultMessage(status),
+      message,
       body?.errors ?? body?.erros ?? {},
     )
 
@@ -125,7 +151,13 @@ http.interceptors.response.use(
 
     if (status === 401 && !ehLogin) handlers.onUnauthorized?.()
     else if (status === 403) handlers.onForbidden?.(apiError)
-    else if (status === 0 || status >= 500) handlers.onServerError?.(apiError)
+    else if (status === 0 || status >= 500) {
+      handlers.onServerError?.(apiError, {
+        method: error.config?.method?.toUpperCase(),
+        url: error.config?.url,
+        code: error.code,
+      })
+    }
 
     return Promise.reject(apiError)
   },

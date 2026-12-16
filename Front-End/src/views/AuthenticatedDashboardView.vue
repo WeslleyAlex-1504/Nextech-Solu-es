@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError, assetService, maintenanceService, ticketService } from '@/services'
 import { useAuthStore } from '@/stores/auth'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
-import { isTicketOpen } from '@/types'
+import { TICKET_STATUS } from '@/types'
 
 const auth = useAuthStore()
 const canManageMaintenance = computed(() => auth.hasRole('admin', 'tecnico'))
@@ -15,7 +15,13 @@ const summary = reactive({
   openTicketCount: null as number | null,
   maintenanceCount: null as number | null,
 })
+function isOpenTicketStatus(status: (typeof TICKET_STATUS)[number]): boolean {
+  return status !== 'encerrado' && status !== 'fechado'
+}
+
 const loading = ref(true)
+const loadingCoreSummary = ref(true)
+const loadingMaintenanceSummary = ref(false)
 const error = ref('')
 
 const shortcutItems = computed(() => [
@@ -57,6 +63,7 @@ const summaryItems = computed(() => [
   {
     title: 'Ativos cadastrados',
     value: summary.assetCount,
+    loading: loadingCoreSummary.value,
     detail:
       summary.maintenanceAssetCount === null
         ? 'Equipamentos no inventário'
@@ -67,6 +74,7 @@ const summaryItems = computed(() => [
   {
     title: 'Chamados em aberto',
     value: summary.openTicketCount,
+    loading: loadingCoreSummary.value,
     detail: 'Solicitações que precisam de acompanhamento',
     icon: 'mdi-ticket-outline',
     to: '/chamados',
@@ -76,6 +84,7 @@ const summaryItems = computed(() => [
         {
           title: 'Manutenções registradas',
           value: summary.maintenanceCount,
+          loading: loadingMaintenanceSummary.value,
           detail: 'Intervenções no histórico',
           icon: 'mdi-wrench-outline',
           to: '/manutencoes',
@@ -86,6 +95,8 @@ const summaryItems = computed(() => [
 
 async function loadSummary(): Promise<void> {
   loading.value = true
+  loadingCoreSummary.value = true
+  loadingMaintenanceSummary.value = false
   error.value = ''
 
   const tasks = [
@@ -103,7 +114,9 @@ async function loadSummary(): Promise<void> {
     (async () => {
       try {
         const response = await ticketService.list()
-        summary.openTicketCount = response.data.filter(isTicketOpen).length
+        summary.openTicketCount = response.data.filter((ticket) =>
+          isOpenTicketStatus(ticket.status),
+        ).length
       } catch (cause) {
         error.value =
           error.value ||
@@ -112,21 +125,21 @@ async function loadSummary(): Promise<void> {
     })(),
   ]
 
+  await Promise.all(tasks)
+  loadingCoreSummary.value = false
+
   if (canManageMaintenance.value) {
-    tasks.push(
-      (async () => {
-        try {
-          summary.maintenanceCount = (await maintenanceService.list()).length
-        } catch (cause) {
-          error.value =
-            error.value ||
-            (cause instanceof ApiError ? cause.message : 'Erro ao carregar as manutenções.')
-        }
-      })(),
-    )
+    loadingMaintenanceSummary.value = true
+    try {
+      summary.maintenanceCount = (await maintenanceService.list()).length
+    } catch (cause) {
+      error.value =
+        error.value || (cause instanceof ApiError ? cause.message : 'Erro ao carregar as manutenções.')
+    } finally {
+      loadingMaintenanceSummary.value = false
+    }
   }
 
-  await Promise.all(tasks)
   loading.value = false
 }
 
@@ -177,7 +190,7 @@ onMounted(() => {
         class="summary-card pa-5"
       >
         <LoadingSkeleton
-          v-if="loading"
+          v-if="item.loading"
           type="article"
           :label="`Carregando resumo: ${item.title}`"
         />
